@@ -74,6 +74,8 @@ export const CONFIG = {
     vidaLobo: 0.012,
     danoBicho: 0.02,
     limite: { moedas: 1e10, material: 1e8 },
+    // só para testar: por quanto o botão "XP de teste" multiplica o XP do abate; ao abrir vale o primeiro. TIRAR antes de lançar
+    xpTeste: [20, 100, 1],
     // a barra de XP da demo (src/game.js). minutos: [nível, minutos para subir]; abates: por minuto, em cada nível
     barra: {
       parte: 0.7, degrau: 50,

@@ -24,14 +24,14 @@ export function barraDoNivel(cfg, nivel) {
   return b.degrau * Math.round((abate.xp * (3 * missoes + b.abates[nivel - 1] * minutos)) / b.parte / b.degrau);
 }
 
-// Um abate; saque: { material: quantidade } do bicho. Devolve quantos níveis subiu; o XP que sobra passa para a barra seguinte.
-export function ganhaAbate(cfg, p, saque = cfg.combate.lobo.saque) {
+// Um abate; saque: { material: quantidade } do bicho; vezes: XP acelerado, só para testar. Devolve quantos níveis subiu; o XP que sobra passa para a barra seguinte.
+export function ganhaAbate(cfg, p, saque = cfg.combate.lobo.saque, vezes = 1) {
   const { abate, limite } = cfg.progresso;
   p.moedas = Math.min(limite.moedas, p.moedas + abate.moedas);
   for (const nome in saque) p[nome] = Math.min(limite.material, p[nome] + saque[nome]);
   if (noMaximo(cfg, p)) return 0;
   const antes = p.nivel;
-  p.xp += abate.xp;
+  p.xp += abate.xp * vezes;
   while (!noMaximo(cfg, p) && p.xp >= barraDoNivel(cfg, p.nivel)) p.xp -= barraDoNivel(cfg, p.nivel++);
   if (noMaximo(cfg, p)) p.xp = 0;
   return p.nivel - antes;

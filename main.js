@@ -165,6 +165,15 @@ async function abre() {
     },
   });
 
+  // só para testar (config.js, xpTeste): clicar passa para a próxima velocidade
+  const trocaXp = () => {
+    const { xpTeste } = CONFIG.progresso;
+    mundo.vezesXp = xpTeste[(xpTeste.indexOf(mundo.vezesXp) + 1) % xpTeste.length];
+    $('botao-xp').textContent = mundo.vezesXp > 1 ? `XP de teste: ${mundo.vezesXp}×` : 'XP normal';
+  };
+  trocaXp();                             // começa em 1, o último da lista: ao abrir vale o primeiro
+  $('botao-xp').addEventListener('mousedown', (e) => e.preventDefault());
+  $('botao-xp').addEventListener('click', (e) => { e.currentTarget.blur(); trocaXp(); });
   $('botao-teste').addEventListener('click', (e) => { e.currentTarget.blur(); dispara('KeyB'); });
   // os botões nunca ficam com o foco: Espaço é só o golpe
   for (const [id, tecla] of [['botao-caca', 'KeyT'], ['botao-pocao', 'KeyR'], ['botao-painel', 'KeyP'], ['botao-mochila', 'KeyI'], ['botao-menor', 'Minus'], ['botao-maior', 'Equal']]) {

@@ -61,7 +61,8 @@ function novoLobo(l, mundo) {
 // sorteio: função que devolve de 0 a 1 (Math.random no jogo, fixa no teste); salvo: o que leSalvo devolveu, já conferido
 // sorteioItens: o das peças que caem. É separado para uma peça nunca mudar o que os bichos fazem na mesma semente
 export function criaMundo({ mapa, grade, cfg, sorteio, sorteioItens = Math.random, salvo = null }) {
-  const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0 };
+  const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0,
+    vezesXp: 1 };                                  // só o botão de teste muda (config.js, xpTeste)
   mundo.itens = salvo?.itens ? { achados: [...salvo.itens.achados], equipado: { ...salvo.itens.equipado } } : novosItens();
   // para os bichos, área segura é parede: não entram, não passeiam e não fazem caminho por ela
   mundo.gradeBichos = mapa.seguras ? criaGrade({ ...mapa, blocos: [...mapa.blocos, ...mapa.seguras] }, grade.raio, grade.celula) : grade;
@@ -185,8 +186,8 @@ function mata(mundo, l) {
   Object.assign(l, { morto: true, rota: [], estado: 'parado', alerta: false, volta: sorteado(mundo, c.volta) });
   mundo.eventos.push({ tipo: 'morte', quem: l.id });
   if (h.alvo === l) { h.alvo = null; h.rota = []; }
-  const { abate } = mundo.cfg.progresso, xp = noMaximo(mundo.cfg, mundo.progresso) ? 0 : abate.xp;
-  ganhaAbate(mundo.cfg, mundo.progresso, c.saque);
+  const { abate } = mundo.cfg.progresso, xp = noMaximo(mundo.cfg, mundo.progresso) ? 0 : abate.xp * mundo.vezesXp;
+  ganhaAbate(mundo.cfg, mundo.progresso, c.saque, mundo.vezesXp);
   mundo.eventos.push({ tipo: 'ganho', x: l.x, z: l.z, ...abate, xp });
   const peca = achaPeca(mundo.cfg, mundo.itens, l.tipo, mundo.sorteioItens);
   if (peca) mundo.eventos.push({ tipo: 'item', id: peca, x: l.x, z: l.z });
