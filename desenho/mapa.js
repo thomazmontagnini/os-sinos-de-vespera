@@ -155,15 +155,18 @@ export function criaMapa(mapa, grade, cfg) {
   const VERDES = [0x2f5a35, 0x37663a, 0x2a5038, 0x44703a], OUTONO = [0xc8702a, 0xb85a24, 0x4f7f3a, 0x5d8a3e], PEDRAS = [0x85888a, 0x777b7c, 0x8f918c];
   // o que pode esconder o herói, separado em quadros de 10 m: só os quadros em volta dele são conferidos
   const tampas = [], quadros = new Map(), quadro = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
+  // beira: até onde a copa avança sobre quem está na frente do tronco, do lado da câmera
   const tampa = (x, z, r, alt, ...partes) => {
-    const t = { x, z, r, alt, partes, some: 1 }, chave = quadro(x, z);
+    const t = { x, z, r, alt, partes, some: 1, beira: 0 }, chave = quadro(x, z);
     tampas.push(t);
     if (!quadros.has(chave)) quadros.set(chave, []);
     quadros.get(chave).push(t);
+    return t;
   };
   function planta(x, z, alt, tronco, a) {               // pinheiro
     const r = 1.35 + a * 0.35;
-    tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, alt * 0.45, tronco, 0x5a4330), p.pinheiro.poe(x, alt * 0.26, z, r, alt * 0.86, r, escolhe([0x24503a, 0x2b5a3c, 0x1f4736], a * 7 % 1), a * 6));
+    const t = tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, alt * 0.45, tronco, 0x5a4330), p.pinheiro.poe(x, alt * 0.26, z, r, alt * 0.86, r, escolhe([0x24503a, 0x2b5a3c, 0x1f4736], a * 7 % 1), a * 6));
+    t.beira = r + 0.2;
   }
   function frondosa(x, z, alt, tronco, a) {
     const r = 1.9 + a * 0.4, y = alt - r * 0.75;
@@ -242,7 +245,7 @@ export function criaMapa(mapa, grade, cfg) {
       sumindo = new Set();
       for (const t of perto) {
         const dx = t.x - x, dz = t.z - z, frente = dx * ux + dz * uz, lado = Math.abs(dx * uz - dz * ux);
-        const tapa = frente > -0.3 && lado < t.r + folga && (frente - t.r) * sobe < t.alt;
+        const tapa = (frente > -0.3 && lado < t.r + folga && (frente - t.r) * sobe < t.alt) || Math.hypot(dx, dz) < t.beira;
         const alvo = tapa ? resta : 1;
         if (t.some !== alvo) {
           t.some += (alvo - t.some) * k;

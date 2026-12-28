@@ -117,7 +117,17 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     el.className = classe;
     el.textContent = texto;
     camada.append(el);
-    numeros.push({ el, p: new THREE.Vector3(x + (numeros.length % 3 - 1) * 0.18, y, z), t: 0 });
+    numeros.push({ el, p: new THREE.Vector3(x, y, z), t: 0, larg: el.offsetWidth, alt: el.offsetHeight * 0.75, lado: null, cima: 0 });
+  }
+
+  // Número novo em cima de outro vai para o lado, ou para cima, até caber inteiro. Depois não muda mais de lugar.
+  const VAGAS = [[0, 0], [1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1], [2, 0], [-2, 0], [0, 2], [1, 2], [-1, 2]];
+  function achaVaga(n, x, y) {
+    const cabe = ([a, b]) => numeros.every((o) => o === n || o.lado === null
+      || Math.abs(x + a * (n.larg + 6) - o.x) >= (n.larg + o.larg) / 2 + 4 || Math.abs(y - b * (n.alt + 4) - o.y) >= (n.alt + o.alt) / 2);
+    const [a, b] = VAGAS.find(cabe) ?? VAGAS[0];
+    n.lado = a * (n.larg + 6);
+    n.cima = b * (n.alt + 4);
   }
 
   function evento(e) {
@@ -197,8 +207,12 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
         ponto.y += n.t * 0.7;
         ponto.project(camera);
         const r = renderer.domElement.getBoundingClientRect();
-        n.el.style.left = `${r.left + ((ponto.x + 1) / 2) * r.width}px`;
-        n.el.style.top = `${r.top + ((1 - ponto.y) / 2) * r.height}px`;
+        const px = r.left + ((ponto.x + 1) / 2) * r.width, py = r.top + ((1 - ponto.y) / 2) * r.height;
+        if (n.lado === null) achaVaga(n, px, py);
+        n.x = px + n.lado;
+        n.y = py - n.cima;
+        n.el.style.left = `${n.x}px`;
+        n.el.style.top = `${n.y}px`;
         n.el.style.opacity = Math.min(1, (v.numero - n.t) / 0.25);
         return true;
       });

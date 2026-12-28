@@ -1,6 +1,6 @@
 // Regra do combate: vida, golpe, mordida, morte e volta. Roda no passo fixo; o desenho só lê e consome os eventos.
 import { criaHeroi, vaiPara, passo } from './movimento.js';
-import { caminho } from './caminho.js';
+import { caminho, livreMaisPerto } from './caminho.js';
 import { colide } from './colisao.js';
 import { blocosPerto, criaGrade, pontoPerto } from './grade.js';
 import { emSegura, passoLugar } from './lugares.js';
@@ -90,7 +90,12 @@ export function ordenaAndar(mundo, x, z, repetindo = false) {
   if (h.morto) return null;
   if (!repetindo) perdeGolpe(mundo);
   h.alvo = null;
-  return vaiPara(h, mundo.grade, x, z, mundo.cfg.folgaClique);
+  const g = mundo.grade, folga = mundo.cfg.folgaClique, fim = vaiPara(h, g, x, z, folga);
+  // lugar fechado (há chão ali, mas sem passagem): continua parado
+  if (fim || pontoPerto(g, x, z, folga)) return fim;
+  // clique no meio da mata: vai até o ponto livre mais perto dela
+  const perto = livreMaisPerto(g, h.x, h.z, x, z);
+  return perto && vaiPara(h, g, ...perto, folga);
 }
 
 // clique num lobo: vai até o alcance e bate até ele cair

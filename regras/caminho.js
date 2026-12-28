@@ -13,6 +13,27 @@ function celulasVistas(g, x, z) {
   return vistas.sort((p, q) => p.d - q.d).map((v) => v.c);
 }
 
+// Centro da célula livre mais perto de (x, z) a que se chega saindo de (deX, deZ). null se não houver.
+export function livreMaisPerto(g, deX, deZ, x, z) {
+  const daqui = celulasVistas(g, deX, deZ)[0];
+  if (daqui === undefined) return null;
+  const { nx, nz, celula } = g, regiao = g.regiao[daqui];
+  const i = Math.max(0, Math.min(nx - 1, Math.floor((x + g.metadeX) / celula))), j = Math.max(0, Math.min(nz - 1, Math.floor((z + g.metadeZ) / celula)));
+  let melhor = null, menor = Infinity;
+  const olha = (a, b) => {
+    if (a < 0 || b < 0 || a >= nx || b >= nz || g.regiao[b * nx + a] !== regiao) return;
+    const c = g.centro(b * nx + a), d = Math.hypot(c[0] - x, c[1] - z);
+    if (d < menor) { melhor = c; menor = d; }
+  };
+  // quadrados cada vez maiores em volta do clique; para quando o próximo já não pode ter nada mais perto
+  olha(i, j);
+  for (let r = 1; r < Math.max(nx, nz) && (r - 1) * celula <= menor; r++) {
+    for (let k = -r; k <= r; k++) { olha(i + k, j - r); olha(i + k, j + r); }
+    for (let k = 1 - r; k < r; k++) { olha(i - r, j + k); olha(i + r, j + k); }
+  }
+  return melhor;
+}
+
 // Memória da busca, guardada na grade: uma célula só vale se tiver o número da busca atual, então nada é limpo.
 function memoria(g) {
   const total = g.nx * g.nz;
