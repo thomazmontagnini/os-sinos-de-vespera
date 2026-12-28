@@ -18,6 +18,7 @@ export function criaEntrada(tela, acoes) {
     else if (e.code === 'KeyB') acoes.teste();
     else if (e.code === 'KeyT') acoes.caca();
     else if (e.code === 'KeyP') acoes.painel();
+    else if (e.code === 'KeyI') acoes.mochila();
     else if (e.code === 'KeyR') bebeu = true;
     else if (e.code === 'Escape') acoes.cancela();
   });
@@ -39,6 +40,7 @@ export function criaEntrada(tela, acoes) {
   tela.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => {
     if (e.ctrlKey) return;
+    if (e.target.closest?.('#mochila')) return;      // ali o scroll rola a lista
     e.preventDefault();
     acoes.rola(e.deltaY * (e.deltaMode === 1 ? 33 : 1));
   }, { passive: false });

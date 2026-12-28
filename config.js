@@ -85,9 +85,29 @@ export const CONFIG = {
       ],
     },
   },
+  // peças que caem (spec 12). O catálogo é o de docs/equipamentos/v2/pecas.csv; dano, cadencia (pontos percentuais de velocidade
+  // de ataque) e vida somam no herói. habilidade: tem um efeito escrito que ainda não vale.
+  // quedas: chance por abate de cada tipo de bicho, na ordem do sorteio; primeira: garantida com a mochila vazia
+  itens: {
+    catalogo: [
+      { id: 'R01-01', nome: 'Luvas de batedor', espaco: 'maos', raridade: 'comum', nivel: 1, dano: 4 },
+      { id: 'R01-04', nome: 'Colete de viagem', espaco: 'peito', raridade: 'comum', nivel: 2, vida: 25 },
+      { id: 'R01-06', nome: 'Manoplas de aço', espaco: 'maos', raridade: 'incomum', nivel: 4, dano: 7 },
+      { id: 'T01-ES1', nome: 'Gibão de escamas · Mel silvestre', espaco: 'peito', raridade: 'raro', nivel: 2, vida: 34 },
+      { id: 'R01-02', nome: 'Luvas de mensageiro', espaco: 'maos', raridade: 'incomum', nivel: 2, cadencia: 15 },
+      { id: 'J01-ES1', nome: 'Argola de amarra · Mel silvestre', espaco: 'acessorio', raridade: 'raro', nivel: 3, vida: 8, habilidade: true },
+      { id: 'J01-ES2', nome: 'Anel de bigorna · Mel silvestre', espaco: 'acessorio', raridade: 'raro', nivel: 3, dano: 1, habilidade: true },
+    ],
+    quedas: {
+      broto: [['R01-01', 0.02], ['R01-04', 0.02]],
+      lobo: [['R01-06', 0.01], ['T01-ES1', 0.004]],
+      morcego: [['R01-02', 0.01], ['J01-ES1', 0.004], ['J01-ES2', 0.004]],
+    },
+    primeira: 'R01-01',
+  },
   salvar: { cada: 1 },                // segundos entre gravações, no máximo; ao esconder ou fechar a aba grava na hora
   folgaAlvo: 0.6,                     // clique a até esta distância do corpo do lobo conta como nele
-  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
+  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, avisoPeca: 4, pecaVoa: 0.8, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
   // árvore ou muro na frente do herói. resta: quanto continua visível; folga: metros em volta dele; suave: rapidez
   transparencia: { resta: 0.2, folga: 1.1, suave: 9 },
   // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;

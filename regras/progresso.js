@@ -1,5 +1,7 @@
 // Progresso do herói: ganho, nível, pontos, efeito nos atributos e o que vai para o salvo.
 // Não conhece tela nem navegador: quem guarda e lê o texto é o guarda.js.
+import { leItens } from './itens.js';
+
 export const MATERIAIS = ['couro', 'fibra', 'po'];
 const ATRIBUTOS = ['forca', 'agilidade', 'vitalidade'];
 const EPS = 1e-9;
@@ -43,10 +45,14 @@ export function poePonto(cfg, p, atributo) {
 
 // Valores finais do herói; os de base, no config.js, não mudam.
 // ritmo: quantas vezes mais rápido que sem Agilidade. O intervalo de base é o que o passo fixo já dava (32 passos).
-export function atributos(cfg, p) {
-  const c = cfg.combate.heroi, q = cfg.progresso.porPonto, ritmo = 1 + q.agilidade * p.agilidade;
+// pecas: a soma do que está equipado (somaPecas, em itens.js).
+export function atributos(cfg, p, pecas = { dano: 0, cadencia: 0, vida: 0 }) {
+  const c = cfg.combate.heroi, q = cfg.progresso.porPonto, ritmo = 1 + q.agilidade * p.agilidade + pecas.cadencia / 100;
   const intervalo = Math.ceil(c.intervalo / cfg.passoFixo - EPS) * cfg.passoFixo;
-  return { dano: c.dano + q.forca * p.forca, vidaMax: c.vida + q.vitalidade * p.vitalidade, ritmo, intervalo: intervalo / ritmo, contato: c.contato / ritmo };
+  return {
+    dano: c.dano + q.forca * p.forca + pecas.dano, vidaMax: c.vida + q.vitalidade * p.vitalidade + pecas.vida, ritmo,
+    intervalo: intervalo / ritmo, contato: c.contato / ritmo,
+  };
 }
 
 export const vidaDoLobo = (cfg, p) => vidaDoBicho(cfg, p, 'lobo');
@@ -57,9 +63,14 @@ export const danoDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].dano *
 const VERSAO = 2;
 // raio: tamanho do círculo da caça (spec 09); só entra no texto depois que o jogador mexe nele.
 // É opcional e não muda a versão: os salvos de antes valem, e quem não o conhece ignora.
-export const textoDoSalvo = (progresso, pocoes, raio) => JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined });
+// itens e equipado (spec 12): só IDs, também opcionais; entram no texto depois da primeira peça.
+export function textoDoSalvo(progresso, pocoes, raio, itens) {
+  const pecas = itens?.achados.length ? { itens: itens.achados, equipado: itens.equipado } : {};
+  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, ...pecas });
+}
 
-// Devolve { progresso, pocoes } (com antigo: true se veio da versão 1, e raio se havia um que serve), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
+// Devolve { progresso, pocoes } (com antigo: true se veio da versão 1, raio se havia um que serve, itens se há peça,
+// e descartou: true se alguma peça do texto não valia), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
 export function leSalvo(cfg, texto) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
@@ -75,5 +86,9 @@ export function leSalvo(cfg, texto) {
   const progresso = novoProgresso();
   for (const campo in progresso) progresso[campo] = d[campo];
   const { min, max } = cfg.circulo;      // raio estranho não derruba o progresso: vale o tamanho inicial
-  return { progresso, pocoes: d.pocoes, ...(antigo && { antigo }), ...(inteiro(d.raio, min, max) && { raio: d.raio }) };
+  const { itens, descartou } = leItens(cfg, d.nivel, d);      // peça que não vale também não derruba o progresso
+  return {
+    progresso, pocoes: d.pocoes, ...(antigo && { antigo }), ...(inteiro(d.raio, min, max) && { raio: d.raio }),
+    ...(itens.achados.length && { itens }), ...(descartou && { descartou }),
+  };
 }

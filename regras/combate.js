@@ -4,6 +4,7 @@ import { caminho, livreMaisPerto } from './caminho.js';
 import { colide } from './colisao.js';
 import { blocosPerto, criaGrade, pontoPerto } from './grade.js';
 import { emSegura, passoLugar } from './lugares.js';
+import { achaPeca, compara, nivelBasta, novosItens, somaPecas, vestindo } from './itens.js';
 import { atributos, ganhaAbate, noMaximo, novoProgresso, poePonto, danoDoBicho, vidaDoBicho } from './progresso.js';
 
 const EPS = 1e-9;
@@ -30,12 +31,15 @@ export function seEnxergam(blocos, a, b) {
   });
 }
 
-// dano, vidaMax, ritmo, intervalo e contato do herói já vêm com os pontos somados
+const finaisDe = (mundo, equipado = mundo.itens.equipado) => atributos(mundo.cfg, mundo.progresso, somaPecas(mundo.cfg, equipado));
+
+// dano, vidaMax, ritmo, intervalo e contato do herói já vêm com os pontos e as peças somados
 function novoHeroi(h, mundo) {
-  const finais = atributos(mundo.cfg, mundo.progresso);
+  const finais = finaisDe(mundo);
   return Object.assign(h, criaHeroi(mundo.mapa.inicio.x, mundo.mapa.inicio.z), finais, {
     correndo: h.correndo ?? true, vida: finais.vidaMax, cd: 0, alvo: null, recalcula: 0, morto: false, volta: 0,
     golpe: null, corte: 0, semBater: Infinity,     // golpe: o que começou e ainda não tocou
+    troca: null,                                   // a vida antes de trocar de peça (ver refaz)
     pocoes: h.pocoes ?? mundo.cfg.combate.pocao.quantas,     // morrer não devolve poção
   });
 }
@@ -55,8 +59,10 @@ function novoLobo(l, mundo) {
 }
 
 // sorteio: função que devolve de 0 a 1 (Math.random no jogo, fixa no teste); salvo: o que leSalvo devolveu, já conferido
-export function criaMundo({ mapa, grade, cfg, sorteio, salvo = null }) {
-  const mundo = { mapa, grade, cfg, sorteio, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0 };
+// sorteioItens: o das peças que caem. É separado para uma peça nunca mudar o que os bichos fazem na mesma semente
+export function criaMundo({ mapa, grade, cfg, sorteio, sorteioItens = Math.random, salvo = null }) {
+  const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0 };
+  mundo.itens = salvo?.itens ? { achados: [...salvo.itens.achados], equipado: { ...salvo.itens.equipado } } : novosItens();
   // para os bichos, área segura é parede: não entram, não passeiam e não fazem caminho por ela
   mundo.gradeBichos = mapa.seguras ? criaGrade({ ...mapa, blocos: [...mapa.blocos, ...mapa.seguras] }, grade.raio, grade.celula) : grade;
   mundo.heroi = novoHeroi(salvo ? { pocoes: salvo.pocoes } : {}, mundo);
@@ -69,14 +75,44 @@ export function criaMundo({ mapa, grade, cfg, sorteio, salvo = null }) {
 export function gastaPonto(mundo, atributo) {
   const h = mundo.heroi, max = h.vidaMax;
   if (!poePonto(mundo.cfg, mundo.progresso, atributo)) return false;
-  Object.assign(h, atributos(mundo.cfg, mundo.progresso));
+  Object.assign(h, finaisDe(mundo));
   if (!h.morto) h.vida = Math.max(1, Math.round((h.vida * h.vidaMax) / max));
   return true;
 }
 
-// Recomeça do zero: progresso, poções, herói no começo e lobos nas origens.
+// Trocou de peça: vale na hora; o golpe em curso termina no ritmo em que começou. A vida guarda a proporção, sem nunca curar:
+// arredonda para baixo e, enquanto ela não muda por outro motivo, parte sempre do valor de antes da primeira troca.
+function refaz(mundo, equipado) {
+  const h = mundo.heroi;
+  mundo.itens.equipado = equipado;
+  const t = h.troca && h.troca.vida === h.vida && h.troca.max === h.vidaMax ? h.troca : { deVida: h.vida, deMax: h.vidaMax };
+  Object.assign(h, finaisDe(mundo));
+  if (h.morto) return;
+  h.vida = Math.max(1, Math.floor((t.deVida * h.vidaMax) / t.deMax));
+  h.troca = { deVida: t.deVida, deMax: t.deMax, vida: h.vida, max: h.vidaMax };
+}
+
+// Equipa uma peça da mochila; a que estava no espaço volta para ela. Vale também caído.
+export function equipa(mundo, id) {
+  const { achados, equipado } = mundo.itens;
+  if (!achados.includes(id) || Object.values(equipado).includes(id) || !nivelBasta(mundo.cfg, mundo.progresso.nivel, id)) return false;
+  refaz(mundo, vestindo(mundo.cfg, equipado, id));
+  return true;
+}
+
+export function tira(mundo, espaco) {
+  if (!mundo.itens.equipado[espaco]) return false;
+  refaz(mundo, { ...mundo.itens.equipado, [espaco]: null });
+  return true;
+}
+
+// Como o herói fica com a peça, comparado com o que está no mesmo espaço
+export const comparaPeca = (mundo, id) => compara(finaisDe(mundo), finaisDe(mundo, vestindo(mundo.cfg, mundo.itens.equipado, id)));
+
+// Recomeça do zero: progresso, peças, poções, herói no começo e lobos nas origens.
 export function recomeca(mundo) {
   mundo.progresso = novoProgresso();
+  mundo.itens = novosItens();
   mundo.eventos.length = 0;
   mundo.heroi.pocoes = undefined;
   novoHeroi(mundo.heroi, mundo);
@@ -152,6 +188,8 @@ function mata(mundo, l) {
   const { abate } = mundo.cfg.progresso, xp = noMaximo(mundo.cfg, mundo.progresso) ? 0 : abate.xp;
   ganhaAbate(mundo.cfg, mundo.progresso, c.saque);
   mundo.eventos.push({ tipo: 'ganho', x: l.x, z: l.z, ...abate, xp });
+  const peca = achaPeca(mundo.cfg, mundo.itens, l.tipo, mundo.sorteioItens);
+  if (peca) mundo.eventos.push({ tipo: 'item', id: peca, x: l.x, z: l.z });
   cura(mundo, mundo.cfg.combate.curaAbate);
 }
 
