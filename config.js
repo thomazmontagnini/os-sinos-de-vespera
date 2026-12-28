@@ -89,7 +89,8 @@ export const CONFIG = {
   },
   // peças que caem (spec 12). O catálogo é o de docs/equipamentos/v2/pecas.csv; dano, cadencia (pontos percentuais de velocidade
   // de ataque) e vida somam no herói. habilidade: tem um efeito escrito que ainda não vale.
-  // quedas: chance por abate de cada tipo de bicho, na ordem do sorteio; primeira: garantida com a mochila vazia
+  // quedas: chance por abate de cada tipo de bicho, na ordem do sorteio; primeira: garantida com a mochila e o chão vazios;
+  // pega: a esta distância (m), sem muro no meio, o herói pega a peça em que o jogador clicou (spec 13)
   itens: {
     catalogo: [
       { id: 'R01-01', nome: 'Luvas de batedor', espaco: 'maos', raridade: 'comum', nivel: 1, dano: 4 },
@@ -106,10 +107,11 @@ export const CONFIG = {
       morcego: [['R01-02', 0.01], ['J01-ES1', 0.004], ['J01-ES2', 0.004]],
     },
     primeira: 'R01-01',
+    pega: 1.0,
   },
   salvar: { cada: 1 },                // segundos entre gravações, no máximo; ao esconder ou fechar a aba grava na hora
-  folgaAlvo: 0.6,                     // clique a até esta distância do corpo do lobo conta como nele
-  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, avisoPeca: 4, pecaVoa: 0.8, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
+  folgaAlvo: 0.6,                     // clique a até esta distância do corpo do bicho, ou do bloco da peça no chão, conta como nele
+  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, avisoPeca: 4, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
   // árvore ou muro na frente do herói. resta: quanto continua visível; folga: metros em volta dele; suave: rapidez
   transparencia: { resta: 0.2, folga: 1.1, suave: 9 },
   // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;

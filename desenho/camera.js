@@ -43,6 +43,16 @@ export function criaCamera(cfg) {
       mira(px, py, elemento);
       return raio.ray.intersectPlane(chao, alvo);
     },
+    // a coisa no chão ({ x, z }) mais perto do cursor, a até "folga" metros; ou null
+    noBloco(px, py, elemento, coisas, folga) {
+      mira(px, py, elemento);
+      let melhor = null, menor = folga * folga;
+      for (const c of coisas) {
+        const d = raio.ray.distanceSqToPoint(cauda.set(c.x, 0.1, c.z));
+        if (d < menor) { menor = d; melhor = c; }
+      }
+      return melhor;
+    },
     // o corpo (do rabo ao focinho) mais perto do cursor, a até "folga" metros; ou null. voo: quanto cada um é desenhado acima do chão
     noCorpo(px, py, elemento, corpos, folga, voo = () => 0) {
       mira(px, py, elemento);

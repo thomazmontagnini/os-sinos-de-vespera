@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criaRastro } from './rastro.js';
-import { iconeDaPeca } from './mochila.js';
 
 // Junta caixas coloridas num corpo só. Todo bicho olha para +z.
 function corpoDeBlocos(monta) {
@@ -143,26 +142,6 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     n.cima = b * (n.alt + 4);
   }
 
-  // peça que caiu: o ícone sai do corpo do bicho e voa até o herói, onde ele estiver
-  let voando = [];
-  function solta(id, x, z) {
-    const el = iconeDaPeca(cfg, id);
-    camada.append(el);
-    voando.push({ el, x, z, t: 0 });
-  }
-  function voa(dt, x, z) {
-    voando = voando.filter((p) => {
-      p.t += dt / v.pecaVoa;
-      if (p.t >= 1) { p.el.remove(); return false; }
-      const f = p.t * p.t * (3 - 2 * p.t);
-      ponto.set(p.x + (x - p.x) * f, 0.6 + 0.6 * f + 1.3 * Math.sin(Math.PI * f), p.z + (z - p.z) * f).project(camera);
-      const r = renderer.domElement.getBoundingClientRect();
-      p.el.style.left = `${r.left + ((ponto.x + 1) / 2) * r.width}px`;
-      p.el.style.top = `${r.top + ((1 - ponto.y) / 2) * r.height}px`;
-      return true;
-    });
-  }
-
   function evento(e) {
     if (e.tipo === 'golpe') {
       armado.bate(e.corte, e.ritmo);
@@ -182,8 +161,6 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
       numero(`+${e.valor}`, e.repouso ? 'cura repouso' : 'cura', e.x, e.z, 2.5);
     } else if (e.tipo === 'ganho') {
       numero(e.xp ? `+${e.xp} XP` : `+${e.moedas} moedas`, 'ganho', e.x, e.z, 1.9);
-    } else if (e.tipo === 'item') {
-      solta(e.id, e.x, e.z);
     } else if (e.tipo === 'volta') {
       if (e.quem === 'heroi') armado.recomeca();
       else lobos[e.quem].rumo = mundo.lobos[e.quem].rumo;
@@ -236,7 +213,6 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
       const corta = !h.morto && armado.gesto?.startsWith('golpe') && armado.tempo > contato - 0.07 && armado.tempo < contato + 0.075;
       rastro.atualiza(dt, armado.espada, corta);
 
-      voa(dt, x, z);
       numeros = numeros.filter((n) => {
         n.t += dt;
         if (n.t >= v.numero) { n.el.remove(); return false; }
@@ -262,8 +238,6 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
       if (sim) return;
       for (const n of numeros) n.el.remove();
       numeros = [];
-      for (const p of voando) p.el.remove();
-      voando = [];
       rastro.limpa();
       boneco.objeto.visible = true;
       boneco.objeto.rotation.x = 0;

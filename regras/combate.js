@@ -2,7 +2,7 @@
 import { criaHeroi, vaiPara, passo } from './movimento.js';
 import { caminho, livreMaisPerto } from './caminho.js';
 import { colide } from './colisao.js';
-import { blocosPerto, criaGrade, pontoPerto } from './grade.js';
+import { blocosPerto, criaGrade, pontoLivre, pontoPerto } from './grade.js';
 import { emSegura, passoLugar } from './lugares.js';
 import { achaPeca, compara, nivelBasta, novosItens, somaPecas, vestindo } from './itens.js';
 import { atributos, ganhaAbate, noMaximo, novoProgresso, poePonto, danoDoBicho, vidaDoBicho } from './progresso.js';
@@ -37,8 +37,9 @@ const finaisDe = (mundo, equipado = mundo.itens.equipado) => atributos(mundo.cfg
 function novoHeroi(h, mundo) {
   const finais = finaisDe(mundo);
   return Object.assign(h, criaHeroi(mundo.mapa.inicio.x, mundo.mapa.inicio.z), finais, {
-    correndo: h.correndo ?? true, vida: finais.vidaMax, cd: 0, alvo: null, recalcula: 0, morto: false, volta: 0,
+    correndo: h.correndo ?? true, vida: finais.vidaMax, cd: 0, alvo: null, pegar: null, recalcula: 0, morto: false, volta: 0,
     golpe: null, corte: 0, semBater: Infinity,     // golpe: o que começou e ainda não tocou
+    // pegar: uid da peça no chão em que o jogador clicou
     troca: null,                                   // a vida antes de trocar de peça (ver refaz)
     pocoes: h.pocoes ?? mundo.cfg.combate.pocao.quantas,     // morrer não devolve poção
   });
@@ -64,6 +65,8 @@ export function criaMundo({ mapa, grade, cfg, sorteio, sorteioItens = Math.rando
   const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0,
     vezesXp: 1 };                                  // só o botão de teste muda (config.js, xpTeste)
   mundo.itens = salvo?.itens ? { achados: [...salvo.itens.achados], equipado: { ...salvo.itens.equipado } } : novosItens();
+  // peças no chão (spec 13): { uid, id, x, z }. O uid é de cada uma e nunca se repete; o id é o da peça. Não é salvo
+  Object.assign(mundo, { chao: [], uid: 0 });
   // para os bichos, área segura é parede: não entram, não passeiam e não fazem caminho por ela
   mundo.gradeBichos = mapa.seguras ? criaGrade({ ...mapa, blocos: [...mapa.blocos, ...mapa.seguras] }, grade.raio, grade.celula) : grade;
   mundo.heroi = novoHeroi(salvo ? { pocoes: salvo.pocoes } : {}, mundo);
@@ -110,10 +113,11 @@ export function tira(mundo, espaco) {
 // Como o herói fica com a peça, comparado com o que está no mesmo espaço
 export const comparaPeca = (mundo, id) => compara(finaisDe(mundo), finaisDe(mundo, vestindo(mundo.cfg, mundo.itens.equipado, id)));
 
-// Recomeça do zero: progresso, peças, poções, herói no começo e lobos nas origens.
+// Recomeça do zero: progresso, peças (também as do chão), poções, herói no começo e lobos nas origens.
 export function recomeca(mundo) {
   mundo.progresso = novoProgresso();
   mundo.itens = novosItens();
+  mundo.chao = [];
   mundo.eventos.length = 0;
   mundo.heroi.pocoes = undefined;
   novoHeroi(mundo.heroi, mundo);
@@ -126,7 +130,7 @@ export function ordenaAndar(mundo, x, z, repetindo = false) {
   const h = mundo.heroi;
   if (h.morto) return null;
   if (!repetindo) perdeGolpe(mundo);
-  h.alvo = null;
+  h.alvo = h.pegar = null;
   const g = mundo.grade, folga = mundo.cfg.folgaClique, fim = vaiPara(h, g, x, z, folga);
   // lugar fechado (há chão ali, mas sem passagem): continua parado
   if (fim || pontoPerto(g, x, z, folga)) return fim;
@@ -139,7 +143,44 @@ export function ordenaAndar(mundo, x, z, repetindo = false) {
 export function ordenaAtaque(mundo, lobo) {
   const h = mundo.heroi;
   if (h.morto || lobo.morto || h.alvo === lobo) return;
-  Object.assign(h, { alvo: lobo, rota: [], recalcula: 0 });
+  Object.assign(h, { alvo: lobo, pegar: null, rota: [], recalcula: 0 });
+}
+
+const naMao = (mundo, peca) => distancia(mundo.heroi, peca) <= mundo.cfg.itens.pega + EPS
+  && seEnxergam(blocosPerto(mundo.grade, mundo.heroi.x, mundo.heroi.z), mundo.heroi, peca);
+
+// Clique numa peça do chão, pelo uid: larga o alvo, vai até ela e pega; já perto, pega na hora. Só esta: nada é pego sem clique.
+// Devolve a peça, ou null se não dá para ir.
+export function ordenaPegar(mundo, uid) {
+  const h = mundo.heroi, peca = mundo.chao.find((p) => p.uid === uid);
+  if (h.morto || !peca) return null;
+  perdeGolpe(mundo);
+  Object.assign(h, { alvo: null, pegar: uid, rota: [] });
+  if (naMao(mundo, peca)) pega(mundo, peca);
+  else if (!vaiPara(h, mundo.grade, peca.x, peca.z, mundo.cfg.folgaClique)) { h.pegar = null; return null; }
+  return peca;
+}
+
+function pega(mundo, peca) {
+  mundo.chao = mundo.chao.filter((p) => p !== peca);
+  mundo.itens.achados.push(peca.id);
+  Object.assign(mundo.heroi, { pegar: null, rota: [] });
+  mundo.eventos.push({ tipo: 'pegou', uid: peca.uid, id: peca.id });
+}
+
+// Ia buscar uma peça e não vai mais: para, e ela continua no chão. Chamar ao ligar ou desligar a caça.
+export function desistePeca(mundo) {
+  if (mundo.heroi.pegar !== null) Object.assign(mundo.heroi, { pegar: null, rota: [] });
+}
+
+// A peça fica onde o bicho morreu; se dali não dá para chegar a pé, no ponto livre mais perto; sem nenhum, no pé do herói.
+export function solta(mundo, id, x, z) {
+  const h = mundo.heroi, g = mundo.grade, chega = pontoLivre(g, x, z) && caminho(g, [h.x, h.z], [x, z]).length > 0;
+  const [px, pz] = chega ? [x, z] : livreMaisPerto(g, h.x, h.z, x, z) ?? pontoPerto(g, h.x, h.z, mundo.cfg.folgaClique) ?? [h.x, h.z];
+  const peca = { uid: ++mundo.uid, id, x: px, z: pz };
+  mundo.chao.push(peca);
+  mundo.eventos.push({ tipo: 'caiu', ...peca });
+  return peca;
 }
 
 // de dentro da área segura também não se bate em quem está fora
@@ -189,8 +230,8 @@ function mata(mundo, l) {
   const { abate } = mundo.cfg.progresso, xp = noMaximo(mundo.cfg, mundo.progresso) ? 0 : abate.xp * mundo.vezesXp;
   ganhaAbate(mundo.cfg, mundo.progresso, c.saque, mundo.vezesXp);
   mundo.eventos.push({ tipo: 'ganho', x: l.x, z: l.z, ...abate, xp });
-  const peca = achaPeca(mundo.cfg, mundo.itens, l.tipo, mundo.sorteioItens);
-  if (peca) mundo.eventos.push({ tipo: 'item', id: peca, x: l.x, z: l.z });
+  const peca = achaPeca(mundo.cfg, [...mundo.itens.achados, ...mundo.chao.map((p) => p.id)], l.tipo, mundo.sorteioItens);
+  if (peca) solta(mundo, peca, l.x, l.z);
   cura(mundo, mundo.cfg.combate.curaAbate);
 }
 
@@ -219,7 +260,7 @@ function morde(mundo, l) {
   if (h.vida) return;
   perdeGolpe(mundo);
   h.rumo = rumoPara(h, l);            // tomba para trás, para longe de quem o derrubou
-  Object.assign(h, { morto: true, alvo: null, rota: [], estado: 'parado', volta: mundo.cfg.combate.heroi.volta });
+  Object.assign(h, { morto: true, alvo: null, pegar: null, rota: [], estado: 'parado', volta: mundo.cfg.combate.heroi.volta });
   mundo.eventos.push({ tipo: 'morte', quem: 'heroi' });
 }
 
@@ -227,7 +268,7 @@ function passoHeroi(mundo, direcao, golpe, dt) {
   const h = mundo.heroi, { grade, cfg } = mundo;
   if (direcao) {
     if (h.golpe?.noAlvo) perdeGolpe(mundo);     // largou o alvo; com Espaço, bate andando
-    h.alvo = null;
+    h.alvo = h.pegar = null;
   }
   const alvo = h.alvo, perto = alvo && aoAlcance(mundo, alvo);
   if (perto) h.rota = [];
@@ -240,6 +281,11 @@ function passoHeroi(mundo, direcao, golpe, dt) {
     }
   }
   passo(h, grade, direcao, cfg.heroi, dt);
+  if (h.pegar !== null) {
+    const peca = mundo.chao.find((p) => p.uid === h.pegar);
+    if (peca && naMao(mundo, peca)) pega(mundo, peca);
+    else if (!peca || !h.rota.length) h.pegar = null;     // travou no caminho: desiste
+  }
   if (perto) h.rumo = rumoPara(h, alvo);
   if (h.golpe && (h.golpe.falta -= dt) <= EPS) contato(mundo);
   if (golpe || (perto && !alvo.morto)) golpeia(mundo);

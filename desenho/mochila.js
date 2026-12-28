@@ -1,4 +1,4 @@
-// Mochila (tecla I): espaços, peças achadas, comparação e o aviso "Achou". Só mostra o que a regra diz; quem equipa e tira é o main.
+// Mochila (tecla I): espaços, peças achadas, comparação e os avisos "Caiu" e "Pegou". Só mostra o que a regra diz; quem equipa e tira é o main.
 import { ESPACOS, nivelBasta, pecaDe } from '../regras/itens.js';
 import { comparaPeca } from '../regras/combate.js';
 
@@ -17,7 +17,7 @@ const FORMAS = {
   peito: 'M8 3l-5 3 2 5 2-1v11h10V10l2 1 2-5-5-3-2 3h-4z',
   acessorio: 'M9 3h6l2 3-3 3a6.5 6.5 0 1 1-4 0L7 6zm3 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
 };
-export function iconeDaPeca(cfg, id) {
+function iconeDaPeca(cfg, id) {
   const { espaco, raridade } = pecaDe(cfg, id), el = cria('i', `icone ${raridade}`);
   el.innerHTML = `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${FORMAS[espaco]}"/></svg>`;
   return el;
@@ -103,14 +103,15 @@ export function criaMochila({ mundo, cfg, equipa, tira }) {
     fecha: () => abre(false),
     // some com os avisos (recomeçar do zero)
     limpa() { resta = []; avisos.replaceChildren(); },
-    // peças que caíram neste quadro; chamar antes de o combate consumir os eventos
+    // peças que caíram ou foram pegas neste quadro; chamar antes de o combate consumir os eventos
     ouve() {
       for (const e of mundo.eventos) {
-        if (e.tipo !== 'item') continue;
-        const p = pecaDe(cfg, e.id), el = cria('div', '', 'Achou: ');
+        if (e.tipo !== 'caiu' && e.tipo !== 'pegou') continue;
+        const p = pecaDe(cfg, e.id), el = cria('div', '', e.tipo === 'caiu' ? 'Caiu: ' : 'Pegou: ');
         el.append(cria('b', p.raridade, p.nome));
         avisos.append(el);
         resta.push({ el, t: cfg.visual.avisoPeca });
+        if (resta.length > 3) resta.shift().el.remove();     // pegando várias seguidas, só os últimos
       }
     },
     mostra(dt, esconde) {

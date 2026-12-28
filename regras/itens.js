@@ -1,4 +1,4 @@
-// Peças que caem (spec 12): sorteio, mochila, o que está equipado e a soma dos atributos. Não conhece tela nem mundo.
+// Peças que caem (specs 12 e 13): sorteio, mochila, o que está equipado e a soma dos atributos. Não conhece tela nem mundo.
 // O salvo guarda só os IDs: os atributos vêm sempre do catálogo, no config.js.
 export const ESPACOS = ['maos', 'peito', 'acessorio'];
 const EPS = 1e-9;
@@ -9,22 +9,18 @@ export const novosItens = () => ({ achados: [], equipado: { maos: null, peito: n
 export const pecaDe = (cfg, id) => cfg.itens.catalogo.find((p) => p.id === id) ?? null;
 
 // A peça que cai deste tipo de bicho com o número n (de 0 a 1), ou null. A fila é sempre a mesma:
-// peça que o herói já tem deixa a fatia vazia, e não passa a chance para as outras.
-export function sorteiaPeca(cfg, itens, tipo, n) {
+// peça que ele já tem deixa a fatia vazia, e não passa a chance para as outras. tidas: IDs na mochila e no chão.
+export function sorteiaPeca(cfg, tidas, tipo, n) {
   let ate = 0;
   for (const [id, chance] of cfg.itens.quedas[tipo] ?? []) {
     ate += chance;
-    if (n < ate - EPS) return itens.achados.includes(id) ? null : id;
+    if (n < ate - EPS) return tidas.includes(id) ? null : id;
   }
   return null;
 }
 
-// Um abate: no máximo uma peça, que já entra na mochila. Com a mochila vazia, a primeira é garantida.
-export function achaPeca(cfg, itens, tipo, sorteio) {
-  const id = itens.achados.length ? sorteiaPeca(cfg, itens, tipo, sorteio()) : cfg.itens.primeira;
-  if (id) itens.achados.push(id);
-  return id;
-}
+// Um abate: no máximo uma peça, ou null. Sem nenhuma na mochila nem no chão, a primeira é garantida. Só sorteia, não guarda.
+export const achaPeca = (cfg, tidas, tipo, sorteio) => (tidas.length ? sorteiaPeca(cfg, tidas, tipo, sorteio()) : cfg.itens.primeira);
 
 export const nivelBasta = (cfg, nivel, id) => nivel >= pecaDe(cfg, id).nivel;
 

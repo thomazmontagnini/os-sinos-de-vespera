@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { BOSQUE } from './regras/bosque.js';
 import { criaGrade } from './regras/grade.js';
 import { direcaoTeclas } from './regras/movimento.js';
-import { criaMundo, ordenaAndar, ordenaAtaque, passoMundo, beber, equipa, gastaPonto, recomeca, tira } from './regras/combate.js';
+import { criaMundo, ordenaAndar, ordenaAtaque, ordenaPegar, desistePeca, passoMundo, beber, equipa, gastaPonto, recomeca, tira } from './regras/combate.js';
 import { criaCaca, alternaCaca, apagaCaca, comandoJogador, mudaRaio, passoCaca, raioDe, situacao, poucaVida } from './regras/caca.js';
 import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
 import { andaVista, criaVista, dePerto, enquadra, ocupado, passoVista, poeVista, rolaVista } from './regras/zoom.js';
@@ -17,6 +17,7 @@ import { carregaArmas } from './desenho/armado.js';
 import { criaTeste } from './desenho/teste50.js';
 import { criaCombateVisual } from './desenho/combate.js';
 import { criaAvisoMorte } from './desenho/aviso-morte.js';
+import { criaChao } from './desenho/chao.js';
 import { criaCirculo } from './desenho/circulo.js';
 import { criaPainel } from './desenho/painel.js';
 import { criaMochila } from './desenho/mochila.js';
@@ -47,10 +48,13 @@ async function abre() {
   const teste = criaTeste({ cfg: CONFIG, camera: vista.camera, renderer, cena, modelo });
 
   const zoom = criaVista(CONFIG), quadroAgora = () => enquadra(CONFIG, zoom.agora);
-  let guardado = null, repete = 0, rumo = heroi.rumo;
+  // naPeca: o clique, talvez ainda segurado, foi numa peça; é uma ordem só
+  let guardado = null, repete = 0, naPeca = false, rumo = heroi.rumo;
   const anterior = { x: heroi.x, z: heroi.z };
   const anteriores = lobos.map((l) => ({ x: l.x, z: l.z }));
   const combate = criaCombateVisual({ cena, camera: vista.camera, renderer, mundo, cfg: CONFIG, boneco });
+
+  const chao = criaChao({ cena, camera: vista.camera, tela: renderer.domElement, mundo, cfg: CONFIG });
 
   const avisoMorte = criaAvisoMorte({ mundo, caca, cfg: CONFIG });
   const painel = criaPainel({
@@ -77,16 +81,22 @@ async function abre() {
   // a câmera está abaixo da vista do jogo, ou subindo: o que está sob o cursor muda a cada quadro
   const baixa = () => zoom.volta !== null || zoom.agora < CONFIG.zoom.min - 0.01;
 
-  // repetindo: o botão continua segurado; só um clique novo desfaz o golpe em curso
+  // Nome da peça, depois bicho, depois bloco da peça, depois chão. Devolve true se a ordem foi pegar uma peça.
+  // repetindo: o botão continua segurado; só um clique novo desfaz o golpe em curso ou pega peça
   function manda(repetindo = false) {
-    if (heroi.morto) return;
+    if (heroi.morto) return false;
     const { x, y } = entrada.mouse, tela = renderer.domElement;
+    const busca = (peca) => { marcar(peca.x, peca.z, ordenaPegar(mundo, peca.uid) !== null); return true; };
+    const nome = repetindo ? null : chao.nomeEm(x, y);
+    if (nome) return busca(nome);
     // de perto, um clique alto na tela cairia do outro lado do mapa
     const longe = baixa() ? CONFIG.perto.clique : Infinity, ate = (o) => Math.hypot(o.x - heroi.x, o.z - heroi.z);
     const lobo = vista.noCorpo(x, y, tela, lobos.filter((l) => !l.morto && ate(l) <= longe), CONFIG.folgaAlvo, (l) => CONFIG.visual.voo[l.tipo] ?? 0);
-    if (lobo) { ordenaAtaque(mundo, lobo); return; }
+    if (lobo) { ordenaAtaque(mundo, lobo); return false; }
+    const bloco = repetindo ? null : vista.noBloco(x, y, tela, mundo.chao.filter((c) => ate(c) <= longe), CONFIG.folgaAlvo);
+    if (bloco) return busca(bloco);
     const p = vista.noChao(x, y, tela);
-    if (!p) return;
+    if (!p) return false;
     if (ate(p) > longe) {
       const f = longe / ate(p);
       p.set(heroi.x + (p.x - heroi.x) * f, 0, heroi.z + (p.z - heroi.z) * f);
@@ -94,6 +104,7 @@ async function abre() {
     const fim = ordenaAndar(mundo, p.x, p.z, repetindo);
     if (fim) marcar(fim[0], fim[1], true);
     else marcar(p.x, p.z, false);
+    return false;
   }
 
   // velocidade do herói no mundo, suavizada, para a capa
@@ -129,9 +140,9 @@ async function abre() {
       if (teste.rodando) return;
       repete = CONFIG.repeteClique;
       comandoJogador(caca, mundo);       // antes da ordem: larga o alvo da caça
-      manda();
+      naPeca = manda();
     },
-    caca() { if (!teste.rodando) alternaCaca(caca, mundo); },
+    caca() { if (!teste.rodando) { desistePeca(mundo); alternaCaca(caca, mundo); } },
     circulo(sentido) { if (!teste.rodando) mudaRaio(caca, mundo, sentido); },
     painel() { if (!teste.rodando) { mochila.fecha(); painel.alterna(); } },
     mochila() { if (!teste.rodando) { painel.fecha(); mochila.alterna(); } },
@@ -146,6 +157,7 @@ async function abre() {
       if (teste.rodando) return;
       $('resultado').hidden = true;
       fechaPaineis();
+      desistePeca(mundo);
       guardado = { heroi: { x: heroi.x, z: heroi.z, rumo: heroi.rumo, rota: [], estado: 'parado' }, zoom: zoom.distancia };
       Object.assign(heroi, { x: 0, z: 0, rumo: CONFIG.camera.giro * (Math.PI / 180), rota: [], estado: 'parado' });
       Object.assign(anterior, { x: 0, z: 0 });
@@ -210,7 +222,7 @@ async function abre() {
     if (pocao) beber(mundo);             // não é comando: não pausa a caça nem interrompe o descanso
     const t = entrada.teclas();
     const direcao = direcaoTeclas(t.cima, t.baixo, t.esquerda, t.direita, CONFIG.camera.giro);
-    if (!direcao && entrada.mouse.segurando) {
+    if (!direcao && entrada.mouse.segurando && !naPeca) {
       repete -= dt;
       // segurando num lobo, fica nele até cair; o resto segue o cursor
       if (repete <= 0 && !baixa()) { repete = CONFIG.repeteClique; if (!heroi.alvo) manda(true); }
@@ -329,6 +341,8 @@ async function abre() {
     mostraPocao();
     painel.mostra(dt);
     mochila.mostra(dt, teste.rodando);
+    chao.mostra(teste.rodando, limpo);
+    renderer.domElement.style.cursor = chao.nomeEm(entrada.mouse.x, entrada.mouse.y) ? 'pointer' : '';
     mostraLugar(dt);
     avisoMorte.mostra(dt, teste.rodando);
     if (!teste.rodando) guarda.anda(dt, texto);
@@ -353,7 +367,7 @@ async function abre() {
       caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio, regresso: caca.regresso, mortes: caca.quedas.length, forte: caca.forte }, poucaVida: poucaVida(mundo),
       pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
       progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
-      itens: { achados: [...mundo.itens.achados], equipado: { ...mundo.itens.equipado } }, dano: heroi.dano, ritmo: heroi.ritmo,
+      itens: { achados: [...mundo.itens.achados], equipado: { ...mundo.itens.equipado } }, chao: mundo.chao.map((p) => ({ ...p })), pegar: heroi.pegar, dano: heroi.dano, ritmo: heroi.ritmo,
       vida: heroi.vida, vidaMax: heroi.vidaMax, morto: heroi.morto, rumo: heroi.rumo, alvo: heroi.alvo?.id ?? null,
       geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures,
       lobos: lobos.map(({ id, tipo, x, z, vida, morto, alerta, manso, volta }) => ({ id, tipo, x, z, vida, morto, alerta, manso, volta })),
