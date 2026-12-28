@@ -157,12 +157,14 @@ export function criaMapa(mapa, grade, cfg) {
   const tampas = [], quadros = new Map(), quadro = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
   // beira: até onde a copa avança sobre quem está na frente do tronco, do lado da câmera
   const tampa = (x, z, r, alt, ...partes) => {
-    const t = { x, z, r, alt, partes, some: 1, beira: 0 }, chave = quadro(x, z);
+    const t = { x, z, r, alt, partes, some: 1, beira: 0, baixo: false, malha: null }, chave = quadro(x, z);
     tampas.push(t);
     if (!quadros.has(chave)) quadros.set(chave, []);
     quadros.get(chave).push(t);
     return t;
   };
+  // coisa pequena: só sai da frente na câmera de perto
+  const baixa = (x, z, r, alt, ...partes) => Object.assign(tampa(x, z, r, alt, ...partes), { baixo: true });
   function planta(x, z, alt, tronco, a) {               // pinheiro
     const r = 1.35 + a * 0.35;
     const t = tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, alt * 0.45, tronco, 0x5a4330), p.pinheiro.poe(x, alt * 0.26, z, r, alt * 0.86, r, escolhe([0x24503a, 0x2b5a3c, 0x1f4736], a * 7 % 1), a * 6));
@@ -196,17 +198,18 @@ export function criaMapa(mapa, grade, cfg) {
       [2.2, 3, 3.8].forEach((l, i) => p.cubo.poe(b.x, 0, b.z + 1 + i * 0.55, l + 1.2, 0.09 - i * 0.03, 0.55, 0x9a9c94));    // degraus
     },
     placa(b) {
-      p.cubo.poe(b.x, 0, b.z, 0.2, b.alt, 0.2, 0x5a4330);
+      const poste = p.cubo.poe(b.x, 0, b.z, 0.2, b.alt, 0.2, 0x5a4330);
       const t = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 0.12), new THREE.MeshStandardMaterial({ map: textoDaPlaca('Vila do Moinho'), roughness: 1 }));
       t.position.set(b.x + 0.15, b.alt - 0.2, b.z + 0.15);
       t.rotation.y = (cfg.camera.giro * Math.PI) / 180;
       t.castShadow = true;
       blocos.add(t);
+      baixa(b.x, b.z, 1.3, b.alt + 0.2, poste).malha = t;
     },
     tora(b) {
-      p.cubo.poe(b.x, 0, b.z, b.larg, b.alt * 0.9, b.prof, 0x6a4a30);
-      p.cubo.poe(b.x, b.alt * 0.85, b.z, b.larg * 0.8, 0.2, b.prof * 0.8, 0x55803c);
-      for (const s of [-1, 1]) p.cubo.poe(b.x + s * (b.larg / 2), 0.2, b.z, 0.06, b.alt * 0.5, b.prof * 0.6, 0x24170e);
+      baixa(b.x, b.z, b.larg / 2, b.alt, p.cubo.poe(b.x, 0, b.z, b.larg, b.alt * 0.9, b.prof, 0x6a4a30),
+        p.cubo.poe(b.x, b.alt * 0.85, b.z, b.larg * 0.8, 0.2, b.prof * 0.8, 0x55803c),
+        ...[-1, 1].map((s) => p.cubo.poe(b.x + s * (b.larg / 2), 0.2, b.z, 0.06, b.alt * 0.5, b.prof * 0.6, 0x24170e)));
     },
   };
   for (const b of mapa.blocos) desenha[b.tipo](b, acaso(b.x, b.z));
@@ -217,39 +220,42 @@ export function criaMapa(mapa, grade, cfg) {
   const { oeste, leste, norte } = mapa.divisas;
   for (let k = 0; k < 5000; k++) {
     const x = oeste + acaso(k, 1) * (leste - oeste), z = norte + acaso(k, 2) * (mapa.metadeZ - norte);
-    if (livre(x, z) && !naTerra(x, z) && acaso(Math.floor(x / 4), Math.floor(z / 4)) > 0.45) p.folhas.poe(x, 0, z, 1.3 + acaso(k, 3), 1.3, 1.3 + acaso(k, 3), escolhe([0x5fae4a, 0x4b9a48, 0x77b852], acaso(k, 4)), k);
+    if (livre(x, z) && !naTerra(x, z) && acaso(Math.floor(x / 4), Math.floor(z / 4)) > 0.45) baixa(x, z, 0.8, 0.8, p.folhas.poe(x, 0, z, 1.3 + acaso(k, 3), 1.3, 1.3 + acaso(k, 3), escolhe([0x5fae4a, 0x4b9a48, 0x77b852], acaso(k, 4)), k));
   }
   for (const c of mapa.cantos) for (let k = 0; k < 22; k++) {
     const x = c.x + (acaso(k, c.x) - 0.5) * 15, z = c.z + (acaso(k, c.z) - 0.5) * 12;
-    if (livre(x, z)) p.cogumelo.poe(x, 0, z, 1.4, 1.4, 1.4, 0xc23a2c);
+    if (livre(x, z)) baixa(x, z, 0.25, 0.5, p.cogumelo.poe(x, 0, z, 1.4, 1.4, 1.4, 0xc23a2c));
   }
   for (const s of mapa.seguras) {
     const [x0, x1, z0, z1] = [s.x - s.larg / 2, s.x + s.larg / 2, s.z - s.prof / 2, s.z + s.prof / 2];
-    const marco = (x, z) => { if (Math.abs(x) < mapa.metadeX && Math.abs(z) < mapa.metadeZ && livre(x, z) && !naTerra(x, z)) p.pedra.poe(x, 0, z, 0.42, 0.3, 0.42, 0xe8e2cc, x + z); };
+    const marco = (x, z) => { if (Math.abs(x) < mapa.metadeX && Math.abs(z) < mapa.metadeZ && livre(x, z) && !naTerra(x, z)) baixa(x, z, 0.3, 0.3, p.pedra.poe(x, 0, z, 0.42, 0.3, 0.42, 0xe8e2cc, x + z)); };
     for (let v = z0; v <= z1; v += 1.1) { marco(x0, v); marco(x1, v); }
     for (let v = x0; v <= x1; v += 1.1) { marco(v, z0); marco(v, z1); }
   }
   for (const peca of pecas) peca.monta(blocos);
 
-  const g = (cfg.camera.giro * Math.PI) / 180, ux = Math.sin(g), uz = Math.cos(g), sobe = Math.tan((cfg.camera.inclinacao * Math.PI) / 180);
+  const g = (cfg.camera.giro * Math.PI) / 180, ux = Math.sin(g), uz = Math.cos(g), rad = Math.PI / 180;
   const { resta, folga, suave: ritmo } = cfg.transparencia;
   let sumindo = new Set();
   return {
     grupo,
     blocos,
     // apaga aos poucos o que está entre a câmera e o herói; volta quando ele sai
-    descobre(x, z, dt) {
-      const k = 1 - Math.exp(-dt * ritmo), claras = new Set();
+    // quadro: o de regras/zoom.js. De perto o que tapa some de vez, e só conta o que está até a câmera
+    descobre(x, z, dt, { distancia, inclinacao, some: quanto }) {
+      const k = 1 - Math.exp(-dt * ritmo), claras = new Set(), sobe = Math.tan(inclinacao * rad);
+      const ate = quanto ? distancia * Math.cos(inclinacao * rad) + 0.6 : Infinity, larga = folga + 0.4 * quanto, sobra = resta * (1 - quanto);
       const perto = new Set(sumindo);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of quadros.get(quadro(x + a * 10, z + b * 10)) ?? []) perto.add(t);
       sumindo = new Set();
       for (const t of perto) {
         const dx = t.x - x, dz = t.z - z, frente = dx * ux + dz * uz, lado = Math.abs(dx * uz - dz * ux);
-        const tapa = (frente > -0.3 && lado < t.r + folga && (frente - t.r) * sobe < t.alt) || Math.hypot(dx, dz) < t.beira;
-        const alvo = tapa ? resta : 1;
+        const tapa = (frente > -0.3 && frente - t.r < ate && lado < t.r + larga && (frente - t.r) * sobe < t.alt) || Math.hypot(dx, dz) < t.beira;
+        const alvo = tapa && (quanto || !t.baixo) ? sobra : 1;
         if (t.some !== alvo) {
           t.some += (alvo - t.some) * k;
           if (Math.abs(alvo - t.some) < 0.006) t.some = alvo;
+          if (t.malha) t.malha.visible = t.some > 0.5;
           for (const [peca, i] of t.partes) { peca.some.setX(i, t.some); peca.some.needsUpdate = true; }
         }
         if (t.some >= 1) continue;

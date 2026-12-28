@@ -104,8 +104,20 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     malha.castShadow = malha.receiveShadow = true;
     malha.rotation.order = 'YXZ';
     grupo.add(malha);
-    return { malha, barra: criaBarra(vermelho, 0.8), rumo: Math.PI / 4, pisca: 0, morto: 0, recuo: 1, rx: 0, rz: 0 };
+    return { malha, barra: criaBarra(vermelho, 0.8), rumo: Math.PI / 4, pisca: 0, morto: 0, recuo: 1, rx: 0, rz: 0, some: 1, vulto: null };
   });
+  // de perto, o bicho entre a câmera e o herói some aos poucos; g: para que lado fica a câmera
+  const g = (cfg.camera.giro * Math.PI) / 180, ux = Math.sin(g), uz = Math.cos(g);
+  function tiraDaFrente(d, dx, dz, perto, dt) {
+    const frente = dx * ux + dz * uz, tapa = perto > 0 && frente > -0.3 && Math.abs(dx * uz - dz * ux) < 1.9;
+    d.some += ((tapa ? 1 - perto : 1) - d.some) * (1 - Math.exp(-dt * cfg.transparencia.suave));
+    if (!perto || d.some > 0.99) { d.some = 1; return; }
+    d.vulto ??= Object.assign(pelo.clone(), { transparent: true, depthWrite: false });
+    d.vulto.opacity = d.some;
+    d.malha.material = d.vulto;
+    if (d.some < 0.02) d.malha.visible = false;
+  }
+
   const heroi = { barra: criaBarra(verde, 1.0), pisca: 0, morto: 0 };
 
   const rastro = criaRastro(cfg.golpe.rastro), { armado } = boneco, { contato } = cfg.combate.heroi;
@@ -162,8 +174,8 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
       for (const e of mundo.eventos) evento(e);
       mundo.eventos.length = 0;
     },
-    // dt do quadro; anterior: posições antes do último passo, para suavizar
-    desenha(dt, sobra, anteriores, x, z, alerta) {
+    // dt do quadro; anterior: posições antes do último passo, para suavizar; limpo: sem barras; perto: de 0 a 1, quanto some do bicho que cobre o herói
+    desenha(dt, sobra, anteriores, x, z, alerta, limpo, perto) {
       mundo.lobos.forEach((l, i) => {
         const d = lobos[i], a = anteriores[i];
         d.morto = l.morto ? d.morto + dt : 0;
@@ -178,7 +190,8 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
         d.malha.material = d.pisca > 0 ? clarao : pelo;
         d.malha.position.set(px, vooDe(l) * (1 - tombo) + tombo * 0.22 - some * 0.5, pz);
         d.malha.rotation.set(0, d.rumo, tombo * (Math.PI / 2));
-        d.barra.visible = !l.morto;
+        tiraDaFrente(d, px - x, pz - z, perto, dt);
+        d.barra.visible = !l.morto && !limpo;
         d.barra.pinta(l.manso && !l.alerta ? queimado : vermelho);     // manso: amarelo queimado até ser provocado
         d.barra.position.set(px, 1.25 + vooDe(l), pz);
         d.barra.mostra(l.vida / l.vidaMax);
@@ -192,7 +205,7 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
       boneco.objeto.rotation.x = -tombo * (Math.PI / 2);
       boneco.objeto.position.y = tombo * 0.2;
       boneco.pisca(heroi.pisca > 0);
-      heroi.barra.visible = !h.morto;
+      heroi.barra.visible = !h.morto && !limpo;
       heroi.barra.position.set(x, 2.15, z);
       heroi.barra.mostra(h.vida / h.vidaMax);
       heroi.barra.alerta(alerta);

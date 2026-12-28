@@ -1,14 +1,20 @@
-// Câmera fixa no alto: o ângulo é definido uma vez; depois só a posição muda. Nunca gira.
+// Câmera no alto que segue o herói e nunca gira em volta dele. A inclinação só muda na vista de perto (spec 11).
 import * as THREE from 'three';
 
 export function criaCamera(cfg) {
   const camera = new THREE.PerspectiveCamera(cfg.campo, 1, 0.5, 200);
-  const i = (cfg.inclinacao * Math.PI) / 180, g = (cfg.giro * Math.PI) / 180;
-  const recuo = new THREE.Vector3(Math.sin(g) * Math.cos(i), Math.sin(i), Math.cos(g) * Math.cos(i));
+  const g = (cfg.giro * Math.PI) / 180, recuo = new THREE.Vector3();
   const foco = new THREE.Vector3(0, cfg.alvo, 0);
-  let distancia = null;
-  camera.position.copy(recuo);
-  camera.lookAt(0, 0, 0);
+  let distancia = null, inclinacao = null;
+  function inclina(graus) {
+    if (graus === inclinacao) return;
+    inclinacao = graus;
+    const i = (graus * Math.PI) / 180;
+    recuo.set(Math.sin(g) * Math.cos(i), Math.sin(i), Math.cos(g) * Math.cos(i));
+    camera.position.copy(recuo);
+    camera.lookAt(0, 0, 0);
+  }
+  inclina(cfg.inclinacao);
   const raio = new THREE.Raycaster(), chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const alvo = new THREE.Vector3(), tela = new THREE.Vector2();
   const cauda = new THREE.Vector3(), focinho = new THREE.Vector3();
@@ -21,11 +27,14 @@ export function criaCamera(cfg) {
     camera,
     foco,
     get distancia() { return distancia; },
-    segue(x, z, dist, dt) {
+    // quadro: { distancia, inclinacao, alvo }, de regras/zoom.js; dt null: vai de uma vez
+    segue(x, z, quadro, dt) {
       const k = distancia === null || dt === null ? 1 : 1 - Math.exp(-dt * cfg.suave);
       foco.x += (x - foco.x) * k;
       foco.z += (z - foco.z) * k;
-      distancia = distancia === null ? dist : distancia + (dist - distancia) * k;
+      foco.y = quadro.alvo;
+      distancia = quadro.distancia;
+      inclina(quadro.inclinacao);
       camera.position.copy(foco).addScaledVector(recuo, distancia);
       camera.updateMatrixWorld();
     },

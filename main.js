@@ -7,7 +7,7 @@ import { direcaoTeclas } from './regras/movimento.js';
 import { criaMundo, ordenaAndar, ordenaAtaque, passoMundo, beber, gastaPonto, recomeca } from './regras/combate.js';
 import { criaCaca, alternaCaca, apagaCaca, comandoJogador, mudaRaio, passoCaca, raioDe, situacao, poucaVida } from './regras/caca.js';
 import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
-import { aplicaZoom } from './regras/zoom.js';
+import { andaVista, criaVista, dePerto, enquadra, ocupado, passoVista, poeVista, rolaVista } from './regras/zoom.js';
 import { criaPassoFixo } from './regras/passo-fixo.js';
 import { criaCena } from './desenho/cena.js';
 import { criaMapa } from './desenho/mapa.js';
@@ -32,7 +32,7 @@ async function abre() {
   const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
   const { heroi, lobos } = mundo;
   const caca = criaCaca(lido?.raio);
-  const { renderer, cena, seguirLuz, marcar, apagaMarca } = criaCena($('jogo'));
+  const { renderer, cena, seguirLuz, pintaCeu, marcar, apagaMarca } = criaCena($('jogo'), CONFIG.perto.ceu);
   const mapa = criaMapa(BOSQUE, grade, CONFIG);
   cena.add(mapa.grupo);
   const [modelo, armas] = await Promise.all([carregaModelo(CONFIG.modelo), carregaArmas(CONFIG.armas)]);
@@ -44,7 +44,8 @@ async function abre() {
   const vista = criaCamera(CONFIG.camera);
   const teste = criaTeste({ cfg: CONFIG, camera: vista.camera, renderer, cena, modelo });
 
-  let zoom = CONFIG.zoom.inicial, guardado = null, repete = 0, rumo = heroi.rumo;
+  const zoom = criaVista(CONFIG), quadroAgora = () => enquadra(CONFIG, zoom.agora);
+  let guardado = null, repete = 0, rumo = heroi.rumo;
   const anterior = { x: heroi.x, z: heroi.z };
   const anteriores = lobos.map((l) => ({ x: l.x, z: l.z }));
   const combate = criaCombateVisual({ cena, camera: vista.camera, renderer, mundo, cfg: CONFIG, boneco });
@@ -68,14 +69,23 @@ async function abre() {
   addEventListener('pagehide', grava);
   document.addEventListener('visibilitychange', () => { if (document.hidden) grava(); });
 
+  // a câmera está abaixo da vista do jogo, ou subindo: o que está sob o cursor muda a cada quadro
+  const baixa = () => zoom.volta !== null || zoom.agora < CONFIG.zoom.min - 0.01;
+
   // repetindo: o botão continua segurado; só um clique novo desfaz o golpe em curso
   function manda(repetindo = false) {
     if (heroi.morto) return;
     const { x, y } = entrada.mouse, tela = renderer.domElement;
-    const lobo = vista.noCorpo(x, y, tela, lobos.filter((l) => !l.morto), CONFIG.folgaAlvo, (l) => CONFIG.visual.voo[l.tipo] ?? 0);
+    // de perto, um clique alto na tela cairia do outro lado do mapa
+    const longe = baixa() ? CONFIG.perto.clique : Infinity, ate = (o) => Math.hypot(o.x - heroi.x, o.z - heroi.z);
+    const lobo = vista.noCorpo(x, y, tela, lobos.filter((l) => !l.morto && ate(l) <= longe), CONFIG.folgaAlvo, (l) => CONFIG.visual.voo[l.tipo] ?? 0);
     if (lobo) { ordenaAtaque(mundo, lobo); return; }
     const p = vista.noChao(x, y, tela);
     if (!p) return;
+    if (ate(p) > longe) {
+      const f = longe / ate(p);
+      p.set(heroi.x + (p.x - heroi.x) * f, 0, heroi.z + (p.z - heroi.z) * f);
+    }
     const fim = ordenaAndar(mundo, p.x, p.z, repetindo);
     if (fim) marcar(fim[0], fim[1], true);
     else marcar(p.x, p.z, false);
@@ -98,13 +108,13 @@ async function abre() {
 
   function fimDoTeste() {
     Object.assign(heroi, guardado.heroi);
-    zoom = guardado.zoom;
+    poeVista(zoom, guardado.zoom);
     Object.assign(anterior, { x: heroi.x, z: heroi.z });
     mapa.blocos.visible = true;
     combate.mostra(true);
     recomecaCapa();
     ajusta();
-    vista.segue(heroi.x, heroi.z, zoom, null);
+    vista.segue(heroi.x, heroi.z, quadroAgora(), null);
     guardado = null;
     $('andamento').textContent = '';
   }
@@ -120,20 +130,25 @@ async function abre() {
     circulo(sentido) { if (!teste.rodando) mudaRaio(caca, mundo, sentido); },
     painel() { if (!teste.rodando) painel.alterna(); },
     alternaCorrida() { heroi.correndo = !heroi.correndo; },
-    rola(delta) { if (!teste.rodando) zoom = aplicaZoom(zoom, delta, CONFIG.zoom); },
+    rola(delta) {
+      if (teste.rodando) return;
+      const antes = dePerto(zoom, CONFIG);
+      rolaVista(zoom, CONFIG, delta, !caca.ligada && !ocupado(heroi));
+      if (!antes && dePerto(zoom, CONFIG)) painel.fecha();
+    },
     teste() {
       if (teste.rodando) return;
       $('resultado').hidden = true;
       painel.fecha();
-      guardado = { heroi: { x: heroi.x, z: heroi.z, rumo: heroi.rumo, rota: [], estado: 'parado' }, zoom };
+      guardado = { heroi: { x: heroi.x, z: heroi.z, rumo: heroi.rumo, rota: [], estado: 'parado' }, zoom: zoom.distancia };
       Object.assign(heroi, { x: 0, z: 0, rumo: CONFIG.camera.giro * (Math.PI / 180), rota: [], estado: 'parado' });
       Object.assign(anterior, { x: 0, z: 0 });
       rumo = heroi.rumo;
-      zoom = CONFIG.zoom.max;
+      poeVista(zoom, CONFIG.zoom.max);
       mapa.blocos.visible = false;          // os bonecos andam sem colisão
       combate.mostra(false);                // e o combate fica pausado
       recomecaCapa();
-      vista.segue(0, 0, zoom, null);
+      vista.segue(0, 0, quadroAgora(), null);
       teste.comeca();
       ajusta();
     },
@@ -183,12 +198,14 @@ async function abre() {
     if (!direcao && entrada.mouse.segurando) {
       repete -= dt;
       // segurando num lobo, fica nele até cair; o resto segue o cursor
-      if (repete <= 0) { repete = CONFIG.repeteClique; if (!heroi.alvo) manda(true); }
+      if (repete <= 0 && !baixa()) { repete = CONFIG.repeteClique; if (!heroi.alvo) manda(true); }
     }
     const comando = golpe || t.cima || t.baixo || t.esquerda || t.direita || entrada.mouse.segurando;
     passoCaca(caca, mundo, comando, dt);
-    const morto = heroi.morto;
+    const morto = heroi.morto, jaHouve = mundo.eventos.length;
     passoMundo(mundo, { direcao, golpe }, dt);
+    const apanhou = mundo.eventos.slice(jaHouve).some((e) => e.tipo === 'dano' && e.quem === 'heroi');
+    passoVista(zoom, CONFIG, apanhou || ocupado(heroi, golpe || direcao), caca.ligada);
     if (morto && !heroi.morto) saltou();
   }
 
@@ -199,7 +216,8 @@ async function abre() {
     rumo = heroi.rumo;
     recomecaCapa();
     entrada.mouse.segurando = false;
-    vista.segue(heroi.x, heroi.z, zoom, null);
+    poeVista(zoom, zoom.distancia);
+    vista.segue(heroi.x, heroi.z, quadroAgora(), null);
   }
 
   function mostraCaca() {
@@ -216,7 +234,7 @@ async function abre() {
     $('botao-menor').disabled = raio <= min;
     $('botao-maior').disabled = raio >= max;
     $('sem-bichos').hidden = !caca.vazio || teste.rodando;
-    circulo.mostra(teste.rodando ? null : caca.centro, raio);
+    circulo.mostra(teste.rodando || dePerto(zoom, CONFIG) ? null : caca.centro, raio);
   }
 
   function mostraPocao() {
@@ -247,20 +265,26 @@ async function abre() {
     const dt = Math.min(0.1, ms / 1000);
     const sobra = fixo(dt, regra);
     const x = anterior.x + (heroi.x - anterior.x) * sobra, z = anterior.z + (heroi.z - anterior.z) * sobra;
-    const volta = Math.atan2(Math.sin(heroi.rumo - rumo), Math.cos(heroi.rumo - rumo));
+    // de perto, só o desenho se vira para a câmera; o rumo da regra não muda
+    const limpo = dePerto(zoom, CONFIG) && !teste.rodando, para = limpo ? CONFIG.camera.giro * (Math.PI / 180) : heroi.rumo;
+    const volta = Math.atan2(Math.sin(para - rumo), Math.cos(para - rumo));
     rumo += volta * (1 - Math.exp(-dt * CONFIG.heroi.giro));
     boneco.objeto.position.set(x, 0, z);
     boneco.objeto.rotation.y = rumo;
     if (teste.rodando) teste.anda(dt);
     else combate.consome();                 // antes de animar: o golpe começa no mesmo quadro
     boneco.anima(dt, heroi.estado, heroi.correndo ? CONFIG.heroi.correr : CONFIG.heroi.andar, heroi.morto && !teste.rodando);
-    vista.segue(x, z, zoom, dt);
+    andaVista(zoom, CONFIG, dt);
+    const enquadre = quadroAgora();
+    vista.segue(x, z, enquadre, dt);
+    pintaCeu(enquadre.perto);
+    document.body.classList.toggle('perto', limpo);
     seguirLuz(vista.foco.x, vista.foco.z);
-    mapa.descobre(x, z, dt);
+    mapa.descobre(x, z, dt, enquadre);
     apagaMarca(dt, heroi.rota.length > 0 && !heroi.alvo);
     // pouca vida: barra e texto piscam juntos
     const alerta = poucaVida(mundo) && (agora / 1000) % CONFIG.visual.piscaVida < CONFIG.visual.piscaVida / 2;
-    if (!teste.rodando) combate.desenha(dt, sobra, anteriores, x, z, alerta);
+    if (!teste.rodando) combate.desenha(dt, sobra, anteriores, x, z, alerta, limpo, enquadre.some);
     // depois da animação, da posição e do tombo
     const antesDaCapa = performance.now();
     vesteCapa(dt, x, z);
@@ -304,7 +328,7 @@ async function abre() {
     pronto: null,
     resultado: null,
     estado: () => ({
-      x: heroi.x, z: heroi.z, estado: heroi.estado, correndo: heroi.correndo, rota: heroi.rota.length, zoom,
+      x: heroi.x, z: heroi.z, estado: heroi.estado, correndo: heroi.correndo, rota: heroi.rota.length, zoom: zoom.distancia, enquadre: quadroAgora(), rumoDesenhado: rumo,
       distancia: vista.distancia, giro: vista.camera.quaternion.toArray(), teste: teste.rodando,
       chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
       caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio, regresso: caca.regresso, mortes: caca.quedas.length, forte: caca.forte }, poucaVida: poucaVida(mundo),
@@ -332,7 +356,7 @@ async function abre() {
     cfg: CONFIG,
   };
 
-  vista.segue(heroi.x, heroi.z, zoom, null);
+  vista.segue(heroi.x, heroi.z, quadroAgora(), null);
   renderer.render(cena, vista.camera);
   window.jogo.pronto = performance.now();
   console.log(`Aberto em ${(window.jogo.pronto / 1000).toFixed(2)} s`);

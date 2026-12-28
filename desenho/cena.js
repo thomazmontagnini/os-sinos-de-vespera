@@ -1,14 +1,15 @@
 // Renderizador, luzes e marca do clique.
 import * as THREE from 'three';
 
-export function criaCena(tela) {
+export function criaCena(tela, ceu) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   tela.prepend(renderer.domElement);
 
   const cena = new THREE.Scene();
-  cena.background = new THREE.Color(0x0b0d10);
+  const escuro = new THREE.Color(0x0b0d10), ceuPerto = new THREE.Color(ceu);
+  cena.background = escuro.clone();
   cena.add(new THREE.HemisphereLight(0xbfd0e0, 0x4a4034, 2.0));
 
   const sol = new THREE.DirectionalLight(0xfff1dc, 2.6);
@@ -29,6 +30,8 @@ export function criaCena(tela) {
   return {
     renderer,
     cena,
+    // de perto (0 a 1), um vão entre as árvores mostra verde escuro, não preto
+    pintaCeu(perto) { cena.background.lerpColors(escuro, ceuPerto, perto); },
     // a luz (e a área com sombra) acompanha o que a câmera olha
     seguirLuz(x, z) {
       sol.target.position.set(x, 0, z);

@@ -21,6 +21,7 @@ export const CONFIG = {
   maxPassos: 8,                       // por quadro; evita disparada depois de um engasgo
   heroi: {
     raio: 0.35,
+    altura: 1.88,                     // do personagem em uso
     correr: 4.0,                      // m/s
     andar: 1.25,
     giro: 14,                         // rapidez com que o corpo vira (só desenho)
@@ -32,6 +33,14 @@ export const CONFIG = {
   repeteClique: 0.1,                  // botão segurado: recalcula o destino
   camera: { inclinacao: 49, giro: 45, campo: 30, alvo: 0.9, suave: 9 },
   zoom: { min: 9, max: 27, inicial: 20.5, rolagem: 0.0009 },
+  // câmera de perto (spec 11): abaixo de zoom.min, parado e sem caça, ela desce até a frente do herói. Para desligar: rosto.distancia 9.
+  // altura: a do Tanker, em que as medidas foram tiradas (as outras alturas usam a mesma proporção); volta: segundos para subir;
+  // clique: com a câmera baixa, o clique vale até esta distância do herói; ceu: a cor no lugar do fundo preto
+  perto: {
+    altura: 1.88, volta: 0.45, clique: 12, ceu: 0x24382a,
+    corpo: { distancia: 4.9, inclinacao: 16, alvo: 0.98 },
+    rosto: { distancia: 2.2, alvo: 1.45 },
+  },
   combate: {
     heroi: {
       vida: 120, dano: 21, intervalo: 0.53, alcance: m(126), volta: 3,
