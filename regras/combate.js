@@ -4,7 +4,7 @@ import { caminho, livreMaisPerto } from './caminho.js';
 import { colide } from './colisao.js';
 import { blocosPerto, criaGrade, pontoPerto } from './grade.js';
 import { emSegura, passoLugar } from './lugares.js';
-import { atributos, ganhaAbate, noMaximo, novoProgresso, poePonto, vidaDoBicho } from './progresso.js';
+import { atributos, ganhaAbate, noMaximo, novoProgresso, poePonto, danoDoBicho, vidaDoBicho } from './progresso.js';
 
 const EPS = 1e-9;
 const distancia = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -173,10 +173,10 @@ export function beber(mundo) {
 }
 
 function morde(mundo, l) {
-  const h = mundo.heroi, c = tipoDe(mundo, l);
+  const h = mundo.heroi, c = tipoDe(mundo, l), dano = danoDoBicho(mundo.cfg, mundo.progresso, l.tipo);
   l.cd = c.intervalo;
-  h.vida = Math.max(0, h.vida - c.dano);
-  mundo.eventos.push({ tipo: 'dano', quem: 'heroi', x: h.x, z: h.z, valor: c.dano });
+  h.vida = Math.max(0, h.vida - dano);
+  mundo.eventos.push({ tipo: 'dano', quem: 'heroi', x: h.x, z: h.z, valor: dano });
   if (h.vida) return;
   perdeGolpe(mundo);
   h.rumo = rumoPara(h, l);            // tomba para trás, para longe de quem o derrubou

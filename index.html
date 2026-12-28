@@ -33,6 +33,11 @@
   #botao-painel { min-width: 9em; }
   #botao-painel[data-livres="true"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
   #aviso { position: fixed; top: 16%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: bold; color: #ffe08a; text-shadow: 0 0 8px #000, 0 2px 4px #000; pointer-events: none; }
+  #morte { position: fixed; top: 20%; left: 50%; transform: translateX(-50%); padding: 10px 28px 12px; background: #0b0d10d9; border: 1px solid #c8452f; text-align: center; white-space: nowrap; pointer-events: none; font-variant-numeric: lining-nums; }
+  #morte b { display: block; font-size: 38px; line-height: 1.15; color: #ff9a86; }
+  #morte span { display: block; font-size: 21px; color: #f3e7c4; }
+  #morte small { display: block; font-size: 17px; color: #d8d0bc; }
+  #mortes { color: #ff9a86; white-space: nowrap; font-variant-numeric: lining-nums; }
   #painel { position: fixed; top: 12px; right: 12px; width: 290px; background: #000d; border: 1px solid #927a48; padding: 10px 14px; }
   #painel h2 { margin: 0; font-size: 18px; color: #ecdcb0; }
   #painel .topo, #painel .linha { display: flex; align-items: center; gap: 10px; }
@@ -66,6 +71,8 @@
   #botao-caca[data-caca="cacando"] { color: #0f1a0c; background: #8fcf6a; border-color: #d4f5b8; font-weight: bold; }
   #botao-caca[data-caca="pausada"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; }
   #botao-caca[data-caca="descansando"] { color: #06141f; background: #7fbfe0; border-color: #cdeeff; font-weight: bold; }
+  #botao-caca[data-caca="voltando"] { color: #0f1a0c; background: #c3d98a; border-color: #eaf5c0; font-weight: bold; }
+  #botao-caca[data-caca="caido"] { color: #ffb3a6; border-color: #c8452f; }
   #numeros .repouso { color: #a8e8b0; font-size: 17px; font-weight: normal; }
   #carregando { position: fixed; inset: 0; display: grid; place-content: center; font-size: 20px; }
 </style>
@@ -80,6 +87,7 @@
 <div id="andamento" role="status"></div>
 <div id="resultado" hidden><pre id="texto"></pre><button id="copiar">Copiar</button> <button id="fechar">Fechar (Esc)</button></div>
 <div id="aviso" role="status" hidden></div>
+<div id="morte" role="status" hidden><b></b><span></span><small></small></div>
 <div id="lugar" role="status" hidden><span></span><small>área segura</small></div>
 <div id="sem-bichos" role="status" hidden>Não há bichos neste círculo. Aumente com + ou ande até perto deles.</div>
 <div id="painel" hidden>
@@ -108,6 +116,7 @@
 </div>
 <div class="barra">
   <span>Clique anda/ataca · WASD · Espaço bate · Z corre · Scroll zoom</span>
+  <span id="mortes" hidden></span>
   <span id="vida"></span>
   <button id="botao-pocao" tabindex="-1" data-vazio="false">Poção (R): 3</button>
   <button id="botao-caca" tabindex="-1" data-caca="desligada">Caça desligada (T)</button>

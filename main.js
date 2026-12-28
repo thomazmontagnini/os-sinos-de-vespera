@@ -16,6 +16,7 @@ import { criaCamera } from './desenho/camera.js';
 import { carregaArmas } from './desenho/armado.js';
 import { criaTeste } from './desenho/teste50.js';
 import { criaCombateVisual } from './desenho/combate.js';
+import { criaAvisoMorte } from './desenho/aviso-morte.js';
 import { criaCirculo } from './desenho/circulo.js';
 import { criaPainel } from './desenho/painel.js';
 import { criaEntrada } from './entrada.js';
@@ -48,6 +49,7 @@ async function abre() {
   const anteriores = lobos.map((l) => ({ x: l.x, z: l.z }));
   const combate = criaCombateVisual({ cena, camera: vista.camera, renderer, mundo, cfg: CONFIG, boneco });
 
+  const avisoMorte = criaAvisoMorte({ mundo, caca, cfg: CONFIG });
   const painel = criaPainel({
     mundo,
     cfg: CONFIG,
@@ -55,6 +57,7 @@ async function abre() {
     recomeca() {
       recomeca(mundo);
       apagaCaca(caca);
+      avisoMorte.limpa();
       saltou();
       grava();
     },
@@ -149,6 +152,9 @@ async function abre() {
   }
   $('fechar').addEventListener('click', () => { $('resultado').hidden = true; });
   $('copiar').addEventListener('click', () => navigator.clipboard.writeText($('texto').textContent));
+  // o aviso de caça desligada espera o jogador: sai no primeiro clique ou tecla (as de trocar de janela não contam)
+  addEventListener('pointerdown', avisoMorte.visto, true);
+  addEventListener('keydown', (e) => { if (!e.repeat && !['Alt', 'Control', 'Shift', 'Meta', 'Tab'].includes(e.key)) avisoMorte.visto(); }, true);
   const dispara = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));
 
   addEventListener('resize', ajusta);
@@ -198,9 +204,13 @@ async function abre() {
 
   function mostraCaca() {
     const botao = $('botao-caca'), agora = situacao(caca);
-    const texto = agora === 'cacando' ? 'Caçando (T)' : agora === 'descansando' ? 'Descansando (T)' : agora === 'pausada' ? `Caça volta em ${Math.ceil(caca.pausa - 1e-9)} s (T)` : 'Caça desligada (T)';
+    const texto = agora === 'cacando' ? 'Caçando (T)' : agora === 'descansando' ? 'Descansando (T)' : agora === 'voltando' ? 'Voltando ao círculo (T)'
+      : agora === 'caido' ? 'Caído (T)' : agora === 'pausada' ? `Caça volta em ${Math.ceil(caca.pausa - 1e-9)} s (T)` : 'Caça desligada (T)';
     if (botao.textContent !== texto) botao.textContent = texto;
     if (botao.dataset.caca !== agora) botao.dataset.caca = agora;
+    const mortes = caca.ligada && !teste.rodando ? caca.quedas.length : 0, conta = `Mortes: ${mortes}`;
+    if ($('mortes').hidden === mortes > 0) $('mortes').hidden = !mortes;
+    if (mortes && $('mortes').textContent !== conta) $('mortes').textContent = conta;
     const raio = raioDe(caca, mundo), { min, max } = CONFIG.circulo, tamanho = `Círculo ${raio} m`;
     if ($('raio').textContent !== tamanho) $('raio').textContent = tamanho;
     $('botao-menor').disabled = raio <= min;
@@ -277,6 +287,7 @@ async function abre() {
     mostraPocao();
     painel.mostra(dt);
     mostraLugar(dt);
+    avisoMorte.mostra(dt, teste.rodando);
     if (!teste.rodando) guarda.anda(dt, texto);
     if ($('sem-salvar').hidden === guarda.falhou) $('sem-salvar').hidden = !guarda.falhou;
     quadros++; soma += ms;
@@ -296,7 +307,7 @@ async function abre() {
       x: heroi.x, z: heroi.z, estado: heroi.estado, correndo: heroi.correndo, rota: heroi.rota.length, zoom,
       distancia: vista.distancia, giro: vista.camera.quaternion.toArray(), teste: teste.rodando,
       chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
-      caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio }, poucaVida: poucaVida(mundo),
+      caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio, regresso: caca.regresso, mortes: caca.quedas.length, forte: caca.forte }, poucaVida: poucaVida(mundo),
       pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
       progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
       vida: heroi.vida, vidaMax: heroi.vidaMax, morto: heroi.morto, rumo: heroi.rumo, alvo: heroi.alvo?.id ?? null,

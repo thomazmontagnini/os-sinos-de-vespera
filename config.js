@@ -1,10 +1,12 @@
 // Todas as constantes do jogo num lugar só. Metros, segundos e graus.
 // Os números de combate vêm da demo, medidos em pontos de tela: 1 m = 84 pontos (spec 02).
+// Mudados na spec 10, para cada lugar do bosque pedir um herói mais forte. Na demo eram: curaAbate 13; dano do lobo 9,
+// do morcego 5 e do broto 5 (este não mudou), sem crescer com o nível do herói (danoBicho 0).
 const m = (pontos) => pontos / 84;
 
 const LOBO = {
   nome: 'Lobo das fivelas', saque: { couro: 1 },
-  vida: 93, dano: 9, velocidade: m(133), percebe: m(195), morde: m(74), intervalo: 1.65, primeiro: 0.9,
+  vida: 93, dano: 4, velocidade: m(133), percebe: m(195), morde: m(74), intervalo: 1.65, primeiro: 0.9,
   volta: [6.9, 8.3], raio: 0.35,      // o mesmo raio do herói: os dois usam a mesma grade de caminho
   rota: 0.2,                          // de quanto em quanto tempo refaz o caminho
   // sem alvo (spec 06): anda até um ponto a até "raio" da origem, para um tempo sorteado e escolhe outro;
@@ -39,13 +41,15 @@ export const CONFIG = {
     // os tipos de bicho (spec 08; números de content/vila/monstros.json). O que não é repetido aqui é igual ao do lobo
     lobo: LOBO,
     broto: { ...LOBO, nome: 'Broto de névoa', saque: { fibra: 1 }, vida: 54, dano: 5, velocidade: m(101), volta: [5.5, 7.6] },
-    morcego: { ...LOBO, nome: 'Morcego de bronze', saque: { po: 1 }, vida: 58, dano: 5, velocidade: m(101), volta: [6.2, 9] },
-    curaAbate: 13,
+    morcego: { ...LOBO, nome: 'Morcego de bronze', saque: { po: 1 }, vida: 58, dano: 9, velocidade: m(101), volta: [6.2, 9] },
+    curaAbate: 4,
     pocao: { quantas: 3, cura: 55 },  // poção rubra (spec 05): vale também no manual
   },
   // caça automática (spec 03). procura: sem alvo, de quanto em quanto tempo; volta: depois do último comando;
   // poucaVida: fração da vida abaixo da qual a barra pisca
-  caca: { procura: 0.25, volta: 3, poucaVida: 0.3 },
+  // mortes (spec 10). espera: segundos caído até reaparecer (no manual é combate.heroi.volta);
+  // limite e janela: tantas mortes em tantos segundos desligam a caça
+  caca: { procura: 0.25, volta: 3, poucaVida: 0.3, mortes: { espera: 10, limite: 3, janela: 600 } },
   // círculo da caça (spec 09), em metros. raio: ao ligar pela primeira vez; toque: quanto − e + mudam;
   // folga: além da borda, larga quem saiu; chegou: a esta distância do centro ele já voltou
   circulo: { raio: 8, min: 5, max: 14, toque: 1, folga: 2, chegou: 0.5 },
@@ -53,12 +57,13 @@ export const CONFIG = {
   // cura: vida por pulso; cada: segundos entre pulsos
   descanso: { bebe: 0.3, abaixo: 0.5, cura: 6, cada: 1 },
   // XP, nível e moedas (spec 07). pontos: ganhos por nível; porPonto: força = dano, agilidade = velocidade de ataque,
-  // vitalidade = vida; vidaLobo: a mais, de qualquer bicho, por nível do herói acima do 1
+  // vitalidade = vida; vidaLobo e danoBicho: a mais, de qualquer bicho, por nível do herói acima do 1
   progresso: {
     maximo: 60, pontos: 5,
     abate: { xp: 10, moedas: 2 },     // o material é o "saque" de cada tipo de bicho
     porPonto: { forca: 1, agilidade: 0.012, vitalidade: 4 },
     vidaLobo: 0.012,
+    danoBicho: 0.02,
     limite: { moedas: 1e10, material: 1e8 },
     // a barra de XP da demo (src/game.js). minutos: [nível, minutos para subir]; abates: por minuto, em cada nível
     barra: {
@@ -73,7 +78,7 @@ export const CONFIG = {
   },
   salvar: { cada: 1 },                // segundos entre gravações, no máximo; ao esconder ou fechar a aba grava na hora
   folgaAlvo: 0.6,                     // clique a até esta distância do corpo do lobo conta como nele
-  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
+  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
   // árvore ou muro na frente do herói. resta: quanto continua visível; folga: metros em volta dele; suave: rapidez
   transparencia: { resta: 0.2, folga: 1.1, suave: 9 },
   // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;

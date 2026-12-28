@@ -51,6 +51,7 @@ export function atributos(cfg, p) {
 
 export const vidaDoLobo = (cfg, p) => vidaDoBicho(cfg, p, 'lobo');
 export const vidaDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].vida * (1 + cfg.progresso.vidaLobo * (p.nivel - 1)));
+export const danoDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].dano * (1 + cfg.progresso.danoBicho * (p.nivel - 1)));
 
 // versão 1 (spec 07): só couro. versão 2 (spec 08): fibra e pó de bronze também
 const VERSAO = 2;

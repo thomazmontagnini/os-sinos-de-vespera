@@ -11,9 +11,12 @@ const EPS = 1e-9;
 // precisa: ficou sem poção e com pouca vida, até encher; descansando: parado recuperando; pulso: tempo até a próxima cura
 // raio: tamanho escolhido pelo jogador (null: o inicial); centro: [x, z], só com a caça ligada; voltando: a rota é a do centro;
 // ordem: o jogador mandou, e falta ver onde ele parou; vazio: nenhum bicho mora no círculo; mora: a última conta disso
+// mortes (spec 10). tempo: segundos desde que ligou; quedas: em que tempo caiu, desde que ligou; caiu: morto, esperando;
+// regresso: voltando a pé da trilha ao centro; forte: a caça desligou por mortes demais, e o aviso fica até o jogador agir
 export const criaCaca = (raio = null) => ({
   ligada: false, pausa: 0, espera: 0, escolha: null, precisa: false, descansando: false, pulso: 0,
   raio, centro: null, voltando: false, ordem: false, vazio: false, mora: null,
+  tempo: 0, quedas: [], caiu: false, regresso: false, forte: false,
 });
 
 // desliga e apaga o círculo; o tamanho continua
@@ -48,7 +51,27 @@ function moraAlguem(caca, mundo) {
   });
 }
 
-export const situacao = (caca) => (!caca.ligada ? 'desligada' : caca.pausa > 0 ? 'pausada' : caca.descansando ? 'descansando' : 'cacando');
+export const situacao = (caca) => (!caca.ligada ? 'desligada' : caca.caiu ? 'caido' : caca.pausa > 0 ? 'pausada' : caca.descansando ? 'descansando'
+  : caca.regresso ? 'voltando' : 'cacando');
+
+// A última queda foi a de número "limite" dentro da janela? A caça desliga quando ele reaparecer na trilha.
+export function mortesDemais(caca, mundo) {
+  const { limite, janela } = mundo.cfg.caca.mortes, { quedas } = caca;
+  return quedas.length >= limite && quedas.at(-1) - quedas.at(-limite) <= janela + EPS;
+}
+
+// Caiu caçando: anota, espera mais que no manual e esquece o que estava fazendo. O círculo fica.
+function cai(caca, mundo) {
+  caca.quedas.push(caca.tempo);
+  mundo.heroi.volta = mundo.cfg.caca.mortes.espera;
+  Object.assign(caca, { caiu: true, regresso: false, pausa: 0, espera: 0, escolha: null, precisa: false, descansando: false, voltando: false, ordem: false, vazio: false });
+}
+
+// Reapareceu na trilha: volta a pé ao mesmo círculo ou, se morreu demais, desliga.
+function levanta(caca, mundo) {
+  if (mortesDemais(caca, mundo)) { apagaCaca(caca); caca.forte = true; return; }
+  Object.assign(caca, { caiu: false, regresso: true });
+}
 
 export function poucaVida(mundo) {
   const h = mundo.heroi;
@@ -95,9 +118,9 @@ function para(mundo) {
   Object.assign(mundo.heroi, { alvo: null, rota: [] });
 }
 
-// tecla T ou botão
+// tecla T ou botão. Morto, só desliga
 export function alternaCaca(caca, mundo) {
-  if (mundo.heroi.morto) return;
+  if (mundo.heroi.morto && !caca.ligada) return;
   const ligada = !caca.ligada;
   apagaCaca(caca);
   caca.ligada = ligada;
@@ -108,16 +131,19 @@ export function alternaCaca(caca, mundo) {
 // Clique, tecla de andar ou Espaço: pausa e larga o alvo que a caça escolheu (o que o jogador clicou fica).
 // Chamar antes de dar a ordem.
 export function comandoJogador(caca, mundo) {
-  if (!caca.ligada) return;
+  if (!caca.ligada || mundo.heroi.morto) return;
   if (caca.voltando || (caca.escolha && mundo.heroi.alvo === caca.escolha)) para(mundo);
-  Object.assign(caca, { escolha: null, descansando: false, voltando: false, ordem: true, vazio: false });
+  Object.assign(caca, { escolha: null, descansando: false, voltando: false, regresso: false, ordem: true, vazio: false });
   caca.pausa = mundo.cfg.caca.volta;
 }
 
 // comando: true enquanto o jogador segura mouse, tecla de andar ou Espaço
 export function passoCaca(caca, mundo, comando, dt) {
   const h = mundo.heroi;
-  if (h.morto) { apagaCaca(caca); return; }
+  if (!caca.ligada) return;
+  caca.tempo += dt;
+  if (h.morto) { if (!caca.caiu) cai(caca, mundo); return; }
+  if (caca.caiu) levanta(caca, mundo);
   if (!caca.ligada) return;
   if (comando) { comandoJogador(caca, mundo); return; }
   if (caca.pausa > 0) {
@@ -151,12 +177,13 @@ export function passoCaca(caca, mundo, comando, dt) {
   }
   if (caca.voltando && doCentro(caca, h.x, h.z) <= mundo.cfg.circulo.chegou) {
     para(mundo);
-    caca.voltando = false;
+    caca.voltando = caca.regresso = false;
   }
   caca.espera -= dt;
   if (caca.espera <= EPS) {
-    // precisando descansar, só enfrenta quem já está atacando (alertado e com caminho até ele)
-    const lobo = escolheAlvo(mundo, (l) => (noCirculo(caca, mundo, l) && (!caca.precisa || l.alerta)) || ataca(mundo, l),
+    // precisando descansar, só enfrenta quem já está atacando (alertado e com caminho até ele);
+    // na volta da trilha, só quem está em cima dele
+    const lobo = escolheAlvo(mundo, (l) => (!caca.regresso && noCirculo(caca, mundo, l) && (!caca.precisa || l.alerta)) || ataca(mundo, l),
       (rota, l) => ataca(mundo, l) || cabe(caca, mundo, rota));
     if (lobo) {
       Object.assign(caca, { espera: 0, escolha: lobo, descansando: false, voltando: false, vazio: false });
