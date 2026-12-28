@@ -54,9 +54,11 @@ export const vidaDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].vida *
 
 // versão 1 (spec 07): só couro. versão 2 (spec 08): fibra e pó de bronze também
 const VERSAO = 2;
-export const textoDoSalvo = (progresso, pocoes) => JSON.stringify({ versao: VERSAO, ...progresso, pocoes });
+// raio: tamanho do círculo da caça (spec 09); só entra no texto depois que o jogador mexe nele.
+// É opcional e não muda a versão: os salvos de antes valem, e quem não o conhece ignora.
+export const textoDoSalvo = (progresso, pocoes, raio) => JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined });
 
-// Devolve { progresso, pocoes } (e antigo: true se veio da versão 1), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
+// Devolve { progresso, pocoes } (com antigo: true se veio da versão 1, e raio se havia um que serve), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
 export function leSalvo(cfg, texto) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
@@ -71,5 +73,6 @@ export function leSalvo(cfg, texto) {
   if (!ATRIBUTOS.every((a) => inteiro(d[a], 0, ganhos(cfg, d))) || gastos(d) > ganhos(cfg, d)) return null;
   const progresso = novoProgresso();
   for (const campo in progresso) progresso[campo] = d[campo];
-  return { progresso, pocoes: d.pocoes, ...(antigo && { antigo }) };
+  const { min, max } = cfg.circulo;      // raio estranho não derruba o progresso: vale o tamanho inicial
+  return { progresso, pocoes: d.pocoes, ...(antigo && { antigo }), ...(inteiro(d.raio, min, max) && { raio: d.raio }) };
 }

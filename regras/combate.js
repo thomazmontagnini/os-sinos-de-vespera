@@ -60,7 +60,7 @@ export function criaMundo({ mapa, grade, cfg, sorteio, salvo = null }) {
   // para os bichos, área segura é parede: não entram, não passeiam e não fazem caminho por ela
   mundo.gradeBichos = mapa.seguras ? criaGrade({ ...mapa, blocos: [...mapa.blocos, ...mapa.seguras] }, grade.raio, grade.celula) : grade;
   mundo.heroi = novoHeroi(salvo ? { pocoes: salvo.pocoes } : {}, mundo);
-  mundo.lobos = mapa.lobos.map((origem, id) => novoLobo({ id, origem, ronda: 0 }, mundo));
+  mundo.lobos = mapa.lobos.map((origem, id) => novoLobo({ id, origem }, mundo));
   return mundo;
 }
 
@@ -141,7 +141,7 @@ function contato(mundo) {
 
 function mata(mundo, l) {
   const h = mundo.heroi, c = tipoDe(mundo, l);
-  Object.assign(l, { morto: true, rota: [], estado: 'parado', alerta: false, volta: sorteado(mundo, c.volta), ronda: mundo.mapa.ronda ?? 0 });
+  Object.assign(l, { morto: true, rota: [], estado: 'parado', alerta: false, volta: sorteado(mundo, c.volta) });
   mundo.eventos.push({ tipo: 'morte', quem: l.id });
   if (h.alvo === l) { h.alvo = null; h.rota = []; }
   const { abate } = mundo.cfg.progresso, xp = noMaximo(mundo.cfg, mundo.progresso) ? 0 : abate.xp;
@@ -334,7 +334,6 @@ export function passoMundo(mundo, { direcao = null, golpe = false }, dt) {
   h.cd = h.cd > EPS ? h.cd - dt : 0;
   h.semBater += dt;
   for (const l of mundo.lobos) {
-    l.ronda = Math.max(0, l.ronda - dt);
     if (l.morto) {
       l.volta -= dt;
       if (l.volta <= EPS) { novoLobo(l, mundo); mundo.eventos.push({ tipo: 'volta', quem: l.id }); }

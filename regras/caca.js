@@ -1,13 +1,52 @@
-// Caça automática: escolhe o lobo pelo menor caminho e usa o mesmo ataque do clique. Roda no passo fixo, antes do mundo.
+// Caça automática: dentro de um círculo, escolhe o lobo pelo menor caminho e usa o mesmo ataque do clique; sem ninguém,
+// volta ao centro. Roda no passo fixo, antes do mundo.
 import { caminho } from './caminho.js';
 import { pontoPerto } from './grade.js';
+import { vaiPara } from './movimento.js';
 import { aoAlcance, ordenaAtaque, beber, cura } from './combate.js';
 
 const EPS = 1e-9;
 
 // pausa: segundos que faltam para voltar; espera: até a próxima procura; escolha: o alvo que a caça pegou sozinha;
 // precisa: ficou sem poção e com pouca vida, até encher; descansando: parado recuperando; pulso: tempo até a próxima cura
-export const criaCaca = () => ({ ligada: false, pausa: 0, espera: 0, escolha: null, precisa: false, descansando: false, pulso: 0 });
+// raio: tamanho escolhido pelo jogador (null: o inicial); centro: [x, z], só com a caça ligada; voltando: a rota é a do centro;
+// ordem: o jogador mandou, e falta ver onde ele parou; vazio: nenhum bicho mora no círculo; mora: a última conta disso
+export const criaCaca = (raio = null) => ({
+  ligada: false, pausa: 0, espera: 0, escolha: null, precisa: false, descansando: false, pulso: 0,
+  raio, centro: null, voltando: false, ordem: false, vazio: false, mora: null,
+});
+
+// desliga e apaga o círculo; o tamanho continua
+export const apagaCaca = (caca) => Object.assign(caca, criaCaca(caca.raio));
+
+export const raioDe = (caca, mundo) => caca.raio ?? mundo.cfg.circulo.raio;
+
+// botões e teclas − e +: sentido -1 ou 1. Vale também com a caça desligada
+export function mudaRaio(caca, mundo, sentido) {
+  const { min, max, toque } = mundo.cfg.circulo;
+  caca.raio = Math.max(min, Math.min(max, raioDe(caca, mundo) + sentido * toque));
+  Object.assign(caca, { espera: 0, vazio: false, mora: null });
+}
+
+const doCentro = (caca, x, z) => Math.hypot(x - caca.centro[0], z - caca.centro[1]);
+const noCirculo = (caca, mundo, l) => doCentro(caca, l.x, l.z) <= raioDe(caca, mundo) + EPS;
+// está em cima do herói, atacando: contra esse ele se defende, dentro ou fora do círculo
+const ataca = (mundo, l) => l.alerta && aoAlcance(mundo, l);
+// o caminho não passa da folga além da borda
+const cabe = (caca, mundo, rota) => rota.every(([x, z]) => doCentro(caca, x, z) <= raioDe(caca, mundo) + mundo.cfg.circulo.folga);
+
+function poeCentro(caca, mundo) {
+  Object.assign(caca, { centro: [mundo.heroi.x, mundo.heroi.z], vazio: false, mora: null });
+}
+
+// algum bicho nasce no círculo, num ponto a que se chega por dentro dele? (os abatidos contam: vão renascer)
+function moraAlguem(caca, mundo) {
+  return mundo.lobos.some(({ origem: [x, z] }) => {
+    if (doCentro(caca, x, z) > raioDe(caca, mundo) + EPS) return false;
+    const rota = caminho(mundo.grade, caca.centro, [x, z], raioDe(caca, mundo) * 6);
+    return rota.length > 0 && cabe(caca, mundo, rota);
+  });
+}
 
 export const situacao = (caca) => (!caca.ligada ? 'desligada' : caca.pausa > 0 ? 'pausada' : caca.descansando ? 'descansando' : 'cacando');
 
@@ -19,11 +58,12 @@ export function poucaVida(mundo) {
 // até onde o herói anda para chegar no lobo (o mesmo destino que o ataque usa)
 const destino = (mundo, lobo) => pontoPerto(mundo.grade, lobo.x, lobo.z, mundo.cfg.folgaClique);
 
-function mede(mundo, ate, limite) {
+// serve: recebe a rota e diz se ela pode ser usada
+function mede(mundo, ate, limite, serve = () => true) {
   const h = mundo.heroi, rota = caminho(mundo.grade, [h.x, h.z], ate, limite);
   let total = 0, x = h.x, z = h.z;
   for (const [a, b] of rota) { total += Math.hypot(a - x, b - z); x = a; z = b; }
-  return rota.length ? total : Infinity;
+  return rota.length && serve(rota) ? total : Infinity;
 }
 
 // metros de caminho até o lobo; Infinity se não há como chegar
@@ -32,8 +72,8 @@ export function comprimento(mundo, lobo) {
   return ate ? mede(mundo, ate) : Infinity;
 }
 
-// O vivo de menor caminho; empate: menor número. null se nenhum dá para alcançar. serve: quais lobos contam
-export function escolheAlvo(mundo, serve = () => true) {
+// O vivo de menor caminho; empate: menor número. null se nenhum dá para alcançar. serve: quais lobos contam; passa: quais rotas
+export function escolheAlvo(mundo, serve = () => true, passa = () => true) {
   const h = mundo.heroi, lista = [];
   for (const lobo of mundo.lobos) {
     const ate = !lobo.morto && serve(lobo) && destino(mundo, lobo);
@@ -45,7 +85,7 @@ export function escolheAlvo(mundo, serve = () => true) {
   for (const { lobo, ate, reto } of lista) {
     if (reto > menor + EPS) break;
     // a folga cobre a diferença entre o caminho pela grade e o encurtado: quem poderia ganhar nunca é cortado
-    const d = mede(mundo, ate, menor * 1.1 + 2);
+    const d = mede(mundo, ate, menor * 1.1 + 2, (rota) => passa(rota, lobo));
     if (d < menor - EPS || (d < Infinity && d <= menor + EPS && lobo.id < melhor.id)) { melhor = lobo; menor = d; }
   }
   return melhor;
@@ -59,29 +99,31 @@ function para(mundo) {
 export function alternaCaca(caca, mundo) {
   if (mundo.heroi.morto) return;
   const ligada = !caca.ligada;
-  Object.assign(caca, criaCaca(), { ligada });
-  if (!ligada) para(mundo);
+  apagaCaca(caca);
+  caca.ligada = ligada;
+  if (ligada) poeCentro(caca, mundo);
+  else para(mundo);
 }
 
 // Clique, tecla de andar ou Espaço: pausa e larga o alvo que a caça escolheu (o que o jogador clicou fica).
 // Chamar antes de dar a ordem.
 export function comandoJogador(caca, mundo) {
   if (!caca.ligada) return;
-  if (caca.escolha && mundo.heroi.alvo === caca.escolha) para(mundo);
-  caca.escolha = null;
-  caca.descansando = false;
+  if (caca.voltando || (caca.escolha && mundo.heroi.alvo === caca.escolha)) para(mundo);
+  Object.assign(caca, { escolha: null, descansando: false, voltando: false, ordem: true, vazio: false });
   caca.pausa = mundo.cfg.caca.volta;
 }
 
 // comando: true enquanto o jogador segura mouse, tecla de andar ou Espaço
 export function passoCaca(caca, mundo, comando, dt) {
   const h = mundo.heroi;
-  if (h.morto) { Object.assign(caca, criaCaca()); return; }
+  if (h.morto) { apagaCaca(caca); return; }
   if (!caca.ligada) return;
   if (comando) { comandoJogador(caca, mundo); return; }
   if (caca.pausa > 0) {
     caca.pausa -= dt;
     if (caca.pausa > EPS) return;
+    if (h.rota.length && !h.alvo) { caca.pausa = dt; return; }     // ainda indo para onde o jogador clicou: deixa chegar
     caca.pausa = caca.espera = 0;
   }
   const max = h.vidaMax, d = mundo.cfg.descanso;
@@ -91,27 +133,47 @@ export function passoCaca(caca, mundo, comando, dt) {
   else if (!h.pocoes && h.vida < max * d.abaixo) caca.precisa = true;
   // precisando descansar não começa luta nova: larga quem escolheu e ainda não está atacando
   if (caca.precisa && h.alvo && h.alvo === caca.escolha && !h.alvo.alerta) { para(mundo); caca.espera = 0; }
+  // quem a caça escolheu e saiu do círculo (ou só se alcança por fora dele) é largado, a não ser que esteja em cima dele
+  if (h.alvo && h.alvo === caca.escolha && !ataca(mundo, h.alvo)
+    && (doCentro(caca, h.alvo.x, h.alvo.z) > raioDe(caca, mundo) + mundo.cfg.circulo.folga || !cabe(caca, mundo, h.rota))) {
+    para(mundo);
+    caca.espera = 0;
+  }
   // guarda o alvo até morrer; só larga se ficar sem caminho
   if (h.alvo) {
     if (h.rota.length || aoAlcance(mundo, h.alvo) || comprimento(mundo, h.alvo) < Infinity) { caca.descansando = false; return; }
     para(mundo);
   }
+  // o que o jogador mandou acabou: se ele parou fora do círculo, o círculo vem para cá
+  if (caca.ordem) {
+    caca.ordem = false;
+    if (!noCirculo(caca, mundo, h)) poeCentro(caca, mundo);
+  }
+  if (caca.voltando && doCentro(caca, h.x, h.z) <= mundo.cfg.circulo.chegou) {
+    para(mundo);
+    caca.voltando = false;
+  }
   caca.espera -= dt;
   if (caca.espera <= EPS) {
     // precisando descansar, só enfrenta quem já está atacando (alertado e com caminho até ele)
-    // no mapa com ronda, deixa para depois quem acabou de renascer, mesmo atacando: assim
-    // o herói avança em vez de ficar para sempre num grupo que não para de voltar
-    const lobo = caca.precisa ? escolheAlvo(mundo, (l) => l.alerta)
-      : escolheAlvo(mundo, (l) => !l.ronda) ?? escolheAlvo(mundo);
+    const lobo = escolheAlvo(mundo, (l) => (noCirculo(caca, mundo, l) && (!caca.precisa || l.alerta)) || ataca(mundo, l),
+      (rota, l) => ataca(mundo, l) || cabe(caca, mundo, rota));
     if (lobo) {
-      Object.assign(caca, { espera: 0, escolha: lobo, descansando: false });
+      Object.assign(caca, { espera: 0, escolha: lobo, descansando: false, voltando: false, vazio: false });
       ordenaAtaque(mundo, lobo);
       return;
     }
     caca.espera = mundo.cfg.caca.procura;
-    if (caca.precisa && !caca.descansando) {
-      para(mundo);
-      Object.assign(caca, { descansando: true, pulso: 0 });
+    if (caca.precisa) {
+      if (!caca.descansando) {
+        para(mundo);
+        Object.assign(caca, { descansando: true, voltando: false, pulso: 0 });
+      }
+    } else {
+      caca.vazio = !(caca.mora ??= moraAlguem(caca, mundo));
+      if (!h.rota.length && doCentro(caca, h.x, h.z) > mundo.cfg.circulo.chegou) {
+        caca.voltando = vaiPara(h, mundo.grade, ...caca.centro, mundo.cfg.folgaClique) !== null;
+      }
     }
   }
   if (!caca.descansando) return;

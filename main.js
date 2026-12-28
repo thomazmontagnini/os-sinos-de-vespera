@@ -5,7 +5,7 @@ import { BOSQUE } from './regras/bosque.js';
 import { criaGrade } from './regras/grade.js';
 import { direcaoTeclas } from './regras/movimento.js';
 import { criaMundo, ordenaAndar, ordenaAtaque, passoMundo, beber, gastaPonto, recomeca } from './regras/combate.js';
-import { criaCaca, alternaCaca, comandoJogador, passoCaca, situacao, poucaVida } from './regras/caca.js';
+import { criaCaca, alternaCaca, apagaCaca, comandoJogador, mudaRaio, passoCaca, raioDe, situacao, poucaVida } from './regras/caca.js';
 import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
 import { aplicaZoom } from './regras/zoom.js';
 import { criaPassoFixo } from './regras/passo-fixo.js';
@@ -16,6 +16,7 @@ import { criaCamera } from './desenho/camera.js';
 import { carregaArmas } from './desenho/armado.js';
 import { criaTeste } from './desenho/teste50.js';
 import { criaCombateVisual } from './desenho/combate.js';
+import { criaCirculo } from './desenho/circulo.js';
 import { criaPainel } from './desenho/painel.js';
 import { criaEntrada } from './entrada.js';
 import { criaGuarda } from './guarda.js';
@@ -29,7 +30,7 @@ async function abre() {
   else if (lido?.antigo) guarda.copia('versao1');
   const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
   const { heroi, lobos } = mundo;
-  const caca = criaCaca();
+  const caca = criaCaca(lido?.raio);
   const { renderer, cena, seguirLuz, marcar, apagaMarca } = criaCena($('jogo'));
   const mapa = criaMapa(BOSQUE, grade, CONFIG);
   cena.add(mapa.grupo);
@@ -37,6 +38,8 @@ async function abre() {
   console.log(`Trilhas de animação: ${modelo.trilhas.antes} -> ${modelo.trilhas.depois}`);
   const boneco = criaPersonagem(modelo, CONFIG.passada, { capa: CONFIG.capa, armas, golpe: CONFIG.golpe, duracao: CONFIG.combate.heroi.intervalo });
   cena.add(boneco.objeto);
+  const circulo = criaCirculo();
+  cena.add(circulo.grupo);
   const vista = criaCamera(CONFIG.camera);
   const teste = criaTeste({ cfg: CONFIG, camera: vista.camera, renderer, cena, modelo });
 
@@ -51,13 +54,13 @@ async function abre() {
     gasta: (atributo) => gastaPonto(mundo, atributo),
     recomeca() {
       recomeca(mundo);
-      Object.assign(caca, criaCaca());
+      apagaCaca(caca);
       saltou();
       grava();
     },
   });
   // Teste dos 50: o jogo está parado e o salvo não é tocado
-  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes);
+  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio);
   const grava = () => { if (!teste.rodando) guarda.grava(texto()); };
   addEventListener('pagehide', grava);
   document.addEventListener('visibilitychange', () => { if (document.hidden) grava(); });
@@ -111,6 +114,7 @@ async function abre() {
       manda();
     },
     caca() { if (!teste.rodando) alternaCaca(caca, mundo); },
+    circulo(sentido) { if (!teste.rodando) mudaRaio(caca, mundo, sentido); },
     painel() { if (!teste.rodando) painel.alterna(); },
     alternaCorrida() { heroi.correndo = !heroi.correndo; },
     rola(delta) { if (!teste.rodando) zoom = aplicaZoom(zoom, delta, CONFIG.zoom); },
@@ -139,7 +143,7 @@ async function abre() {
 
   $('botao-teste').addEventListener('click', (e) => { e.currentTarget.blur(); dispara('KeyB'); });
   // os botões nunca ficam com o foco: Espaço é só o golpe
-  for (const [id, tecla] of [['botao-caca', 'KeyT'], ['botao-pocao', 'KeyR'], ['botao-painel', 'KeyP']]) {
+  for (const [id, tecla] of [['botao-caca', 'KeyT'], ['botao-pocao', 'KeyR'], ['botao-painel', 'KeyP'], ['botao-menor', 'Minus'], ['botao-maior', 'Equal']]) {
     $(id).addEventListener('mousedown', (e) => e.preventDefault());
     $(id).addEventListener('click', (e) => { e.currentTarget.blur(); dispara(tecla); });
   }
@@ -197,6 +201,12 @@ async function abre() {
     const texto = agora === 'cacando' ? 'Caçando (T)' : agora === 'descansando' ? 'Descansando (T)' : agora === 'pausada' ? `Caça volta em ${Math.ceil(caca.pausa - 1e-9)} s (T)` : 'Caça desligada (T)';
     if (botao.textContent !== texto) botao.textContent = texto;
     if (botao.dataset.caca !== agora) botao.dataset.caca = agora;
+    const raio = raioDe(caca, mundo), { min, max } = CONFIG.circulo, tamanho = `Círculo ${raio} m`;
+    if ($('raio').textContent !== tamanho) $('raio').textContent = tamanho;
+    $('botao-menor').disabled = raio <= min;
+    $('botao-maior').disabled = raio >= max;
+    $('sem-bichos').hidden = !caca.vazio || teste.rodando;
+    circulo.mostra(teste.rodando ? null : caca.centro, raio);
   }
 
   function mostraPocao() {
@@ -286,7 +296,7 @@ async function abre() {
       x: heroi.x, z: heroi.z, estado: heroi.estado, correndo: heroi.correndo, rota: heroi.rota.length, zoom,
       distancia: vista.distancia, giro: vista.camera.quaternion.toArray(), teste: teste.rodando,
       chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
-      caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa }, poucaVida: poucaVida(mundo),
+      caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio }, poucaVida: poucaVida(mundo),
       pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
       progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
       vida: heroi.vida, vidaMax: heroi.vidaMax, morto: heroi.morto, rumo: heroi.rumo, alvo: heroi.alvo?.id ?? null,
@@ -306,6 +316,7 @@ async function abre() {
     mapa,
     lugar: () => mundo.lugar,
     caca,
+    circulo,
     boneco,
     cfg: CONFIG,
   };

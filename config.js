@@ -46,6 +46,9 @@ export const CONFIG = {
   // caça automática (spec 03). procura: sem alvo, de quanto em quanto tempo; volta: depois do último comando;
   // poucaVida: fração da vida abaixo da qual a barra pisca
   caca: { procura: 0.25, volta: 3, poucaVida: 0.3 },
+  // círculo da caça (spec 09), em metros. raio: ao ligar pela primeira vez; toque: quanto − e + mudam;
+  // folga: além da borda, larga quem saiu; chegou: a esta distância do centro ele já voltou
+  circulo: { raio: 8, min: 5, max: 14, toque: 1, folga: 2, chegou: 0.5 },
   // poção e descanso na caça (spec 05). bebe e abaixo: fração da vida (bebe sozinho; sem poção, descansa);
   // cura: vida por pulso; cada: segundos entre pulsos
   descanso: { bebe: 0.3, abaixo: 0.5, cura: 6, cada: 1 },

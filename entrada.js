@@ -11,7 +11,10 @@ export function criaEntrada(tela, acoes) {
     // o preventDefault impede rolar a página e "clicar" no botão focado
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) espaco = apertou = true; return; }
     if (e.repeat) return;
-    if (e.code === 'KeyZ') acoes.alternaCorrida();
+    // pelo sinal, que muda de lugar entre teclados; o código cobre os botões da tela e o "=" sem Shift
+    if (e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract') acoes.circulo(-1);
+    else if (e.key === '+' || e.code === 'Equal' || e.code === 'NumpadAdd') acoes.circulo(1);
+    else if (e.code === 'KeyZ') acoes.alternaCorrida();
     else if (e.code === 'KeyB') acoes.teste();
     else if (e.code === 'KeyT') acoes.caca();
     else if (e.code === 'KeyP') acoes.painel();

@@ -142,9 +142,6 @@ export const BOSQUE = {
   escada: { x: 105, z: -43 },                           // onde se para na frente da porta fechada
   // cantos escondidos: só servem ao desenho (cogumelos)
   cantos: [{ x: -73, z: 65 }, { x: 100, z: 62 }, { x: -75, z: -65 }],
-  // segundos: a caça só volta a um bicho abatido há menos que isto se não houver outro. Com 150 ela dá voltas pelo mapa,
-  // de grupo em grupo; com muito mais, deixa grupos para trás e depois atravessa o mapa inteiro atrás deles
-  ronda: 150,
   // caminhos de terra, só desenho: [largura, pontos]
   caminhos: [
     [2.6, [[-119, 18], [-112, 20], [-98, 33], [-86, 29], [-78, 14], [-64, 17], [-60, 34], [-46, 51], [-27, 47], [-20, 29], [-33, 9], [-23, -9], [-7, -3], [7, 7], [13, 25], [20, 45],

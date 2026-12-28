@@ -24,6 +24,11 @@
   #po { color: #e0a050; }
   #lugar { position: fixed; top: 6%; left: 0; right: 0; text-align: center; font-size: 28px; letter-spacing: 1px; color: #f3e7c4; text-shadow: 0 0 8px #000, 0 2px 4px #000; pointer-events: none; }
   #lugar small { display: block; font-size: 16px; letter-spacing: 0; color: #a8e8b0; }
+  #sem-bichos { position: fixed; bottom: 104px; left: 0; right: 0; text-align: center; font-size: 20px; color: #ffe08a; text-shadow: 0 0 6px #000, 0 1px 3px #000, 0 0 12px #000; pointer-events: none; }
+  #circulo { display: flex; align-items: center; gap: 6px; }
+  #raio { min-width: 6.2em; text-align: center; white-space: nowrap; font-variant-numeric: lining-nums; }
+  #circulo button { padding: 4px 10px; font-weight: bold; }
+  #circulo button:disabled { opacity: 0.35; cursor: default; }
   #sem-salvar { color: #ff8d7a; }
   #botao-painel { min-width: 9em; }
   #botao-painel[data-livres="true"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
@@ -76,6 +81,7 @@
 <div id="resultado" hidden><pre id="texto"></pre><button id="copiar">Copiar</button> <button id="fechar">Fechar (Esc)</button></div>
 <div id="aviso" role="status" hidden></div>
 <div id="lugar" role="status" hidden><span></span><small>área segura</small></div>
+<div id="sem-bichos" role="status" hidden>Não há bichos neste círculo. Aumente com + ou ande até perto deles.</div>
 <div id="painel" hidden>
   <div class="topo"><h2>Evoluir</h2><button id="fecha-painel">Fechar (P)</button></div>
   <p id="livres"></p>
@@ -101,10 +107,11 @@
   <button id="botao-painel" tabindex="-1" data-livres="false">Evoluir (P)</button>
 </div>
 <div class="barra">
-  <span>Clique anda/ataca · WASD · Espaço bate · R poção · T caça · P evoluir · Z corre · Scroll zoom</span>
+  <span>Clique anda/ataca · WASD · Espaço bate · Z corre · Scroll zoom</span>
   <span id="vida"></span>
   <button id="botao-pocao" tabindex="-1" data-vazio="false">Poção (R): 3</button>
   <button id="botao-caca" tabindex="-1" data-caca="desligada">Caça desligada (T)</button>
+  <span id="circulo"><button id="botao-menor" tabindex="-1" title="Diminuir o círculo (−)">−</button><span id="raio"></span><button id="botao-maior" tabindex="-1" title="Aumentar o círculo (+)">+</button></span>
   <span id="fps"></span>
   <button id="botao-teste">Teste dos 50 (B)</button>
 </div>
