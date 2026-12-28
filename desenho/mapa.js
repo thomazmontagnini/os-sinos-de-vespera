@@ -87,14 +87,15 @@ function ateLinha(x, z, pontos) {
   return menor;
 }
 
-// 4 pontos de cor por metro: cada lugar com seu tom, caminhos de terra e a área segura um pouco mais clara
+// 3 pontos de cor por metro: cada lugar com seu tom, caminhos de terra e a área segura um pouco mais clara
 function pintaChao(mapa) {
-  const k = 4, larg = mapa.metadeX * 2 * k, prof = mapa.metadeZ * 2 * k, cores = new Uint8Array(larg * prof * 4);
+  const k = 3, larg = mapa.metadeX * 2 * k, prof = mapa.metadeZ * 2 * k, cores = new Uint8Array(larg * prof * 4);
   const tons = { trilha: [112, 122, 66], clareira: [92, 128, 58], pinhal: [74, 88, 52], arco: [94, 102, 92] }, terra = [150, 118, 78];
+  const { oeste: O, leste: L, norte: N } = mapa.divisas;
   for (let j = 0; j < prof; j++) for (let i = 0; i < larg; i++) {
     const x = (i + 0.5) / k - mapa.metadeX, z = (j + 0.5) / k - mapa.metadeZ;
     const mole = Math.sin(x * 0.7 + z * 0.3) + Math.sin(z * 0.9 - x * 0.4);     // divisas tortas
-    const norte = 1 - suave(-12, -8, z + mole), leste = suave(-6, 0, x + mole), oeste = 1 - suave(-37, -33, x + mole);
+    const norte = 1 - suave(N - 2, N + 2, z + mole), leste = suave(L - 3, L + 3, x + mole), oeste = 1 - suave(O - 2, O + 2, x + mole);
     const cor = [0, 1, 2].map((c) => {
       const sul = tons.clareira[c] + (tons.pinhal[c] - tons.clareira[c]) * leste, meio = sul + (tons.arco[c] - sul) * norte;
       return meio + (tons.trilha[c] - meio) * oeste;
@@ -152,8 +153,14 @@ export function criaMapa(mapa, grade, cfg) {
   const p = Object.fromEntries(Object.entries(FORMAS).map(([nome, faz]) => [nome, forma(faz())]));
   p.brilho = forma(bloco(), { emissive: 0x1d8f86, emissiveIntensity: 0.9 });
   const VERDES = [0x2f5a35, 0x37663a, 0x2a5038, 0x44703a], OUTONO = [0xc8702a, 0xb85a24, 0x4f7f3a, 0x5d8a3e], PEDRAS = [0x85888a, 0x777b7c, 0x8f918c];
-  const tampas = [];                                    // o que pode esconder o herói: { x, z, r, alt, partes, some }
-  const tampa = (x, z, r, alt, ...partes) => tampas.push({ x, z, r, alt, partes, some: 1 });
+  // o que pode esconder o herói, separado em quadros de 10 m: só os quadros em volta dele são conferidos
+  const tampas = [], quadros = new Map(), quadro = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
+  const tampa = (x, z, r, alt, ...partes) => {
+    const t = { x, z, r, alt, partes, some: 1 }, chave = quadro(x, z);
+    tampas.push(t);
+    if (!quadros.has(chave)) quadros.set(chave, []);
+    quadros.get(chave).push(t);
+  };
   function planta(x, z, alt, tronco, a) {               // pinheiro
     const r = 1.35 + a * 0.35;
     tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, alt * 0.45, tronco, 0x5a4330), p.pinheiro.poe(x, alt * 0.26, z, r, alt * 0.86, r, escolhe([0x24503a, 0x2b5a3c, 0x1f4736], a * 7 % 1), a * 6));
@@ -204,12 +211,13 @@ export function criaMapa(mapa, grade, cfg) {
   // enfeite sem colisão: samambaias na clareira, cogumelos no canto escondido, pedras claras na divisa da área segura
   const livre = (x, z) => grade.livre[Math.floor((z + mapa.metadeZ) / grade.celula) * grade.nx + Math.floor((x + mapa.metadeX) / grade.celula)];
   const naTerra = (x, z) => mapa.caminhos.some(([l, pontos]) => ateLinha(x, z, pontos) < l / 2 + 0.3);
-  for (let k = 0; k < 900; k++) {
-    const x = -36 + acaso(k, 1) * 34, z = -8 + acaso(k, 2) * 36;
+  const { oeste, leste, norte } = mapa.divisas;
+  for (let k = 0; k < 5000; k++) {
+    const x = oeste + acaso(k, 1) * (leste - oeste), z = norte + acaso(k, 2) * (mapa.metadeZ - norte);
     if (livre(x, z) && !naTerra(x, z) && acaso(Math.floor(x / 4), Math.floor(z / 4)) > 0.45) p.folhas.poe(x, 0, z, 1.3 + acaso(k, 3), 1.3, 1.3 + acaso(k, 3), escolhe([0x5fae4a, 0x4b9a48, 0x77b852], acaso(k, 4)), k);
   }
-  for (let k = 0; k < 26; k++) {
-    const x = 43 + acaso(k, 5) * 13, z = 27 + acaso(k, 6) * 9;
+  for (const c of mapa.cantos) for (let k = 0; k < 22; k++) {
+    const x = c.x + (acaso(k, c.x) - 0.5) * 15, z = c.z + (acaso(k, c.z) - 0.5) * 12;
     if (livre(x, z)) p.cogumelo.poe(x, 0, z, 1.4, 1.4, 1.4, 0xc23a2c);
   }
   for (const s of mapa.seguras) {
@@ -222,13 +230,17 @@ export function criaMapa(mapa, grade, cfg) {
 
   const g = (cfg.camera.giro * Math.PI) / 180, ux = Math.sin(g), uz = Math.cos(g), sobe = Math.tan((cfg.camera.inclinacao * Math.PI) / 180);
   const { resta, folga, suave: ritmo } = cfg.transparencia;
+  let sumindo = new Set();
   return {
     grupo,
     blocos,
     // apaga aos poucos o que está entre a câmera e o herói; volta quando ele sai
     descobre(x, z, dt) {
       const k = 1 - Math.exp(-dt * ritmo), claras = new Set();
-      for (const t of tampas) {
+      const perto = new Set(sumindo);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of quadros.get(quadro(x + a * 10, z + b * 10)) ?? []) perto.add(t);
+      sumindo = new Set();
+      for (const t of perto) {
         const dx = t.x - x, dz = t.z - z, frente = dx * ux + dz * uz, lado = Math.abs(dx * uz - dz * ux);
         const tapa = frente > -0.3 && lado < t.r + folga && (frente - t.r) * sobe < t.alt;
         const alvo = tapa ? resta : 1;
@@ -237,7 +249,9 @@ export function criaMapa(mapa, grade, cfg) {
           if (Math.abs(alvo - t.some) < 0.006) t.some = alvo;
           for (const [peca, i] of t.partes) { peca.some.setX(i, t.some); peca.some.needsUpdate = true; }
         }
-        if (t.some < 1) for (const [peca] of t.partes) claras.add(peca);
+        if (t.some >= 1) continue;
+        sumindo.add(t);
+        for (const [peca] of t.partes) claras.add(peca);
       }
       for (const peca of pecas) if (peca.clara) peca.clara.visible = claras.has(peca);
     },

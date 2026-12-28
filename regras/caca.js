@@ -99,9 +99,10 @@ export function passoCaca(caca, mundo, comando, dt) {
   caca.espera -= dt;
   if (caca.espera <= EPS) {
     // precisando descansar, só enfrenta quem já está atacando (alertado e com caminho até ele)
-    // no mapa com ronda, deixa para depois quem acabou de renascer: assim ele roda o mapa em vez de ficar no mesmo grupo
+    // no mapa com ronda, deixa para depois quem acabou de renascer, mesmo atacando: assim
+    // o herói avança em vez de ficar para sempre num grupo que não para de voltar
     const lobo = caca.precisa ? escolheAlvo(mundo, (l) => l.alerta)
-      : escolheAlvo(mundo, (l) => l.alerta || !l.ronda) ?? escolheAlvo(mundo);
+      : escolheAlvo(mundo, (l) => !l.ronda) ?? escolheAlvo(mundo);
     if (lobo) {
       Object.assign(caca, { espera: 0, escolha: lobo, descansando: false });
       ordenaAtaque(mundo, lobo);
