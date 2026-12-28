@@ -1,0 +1,6 @@
+three.js 0.188.0 (licença MIT, ver LICENSE). Cópia local, sem npm e sem CDN.
+Origem: .claude/outputs/praca-do-sino/scripts/lib/three, sem nenhuma alteração.
+Só os arquivos que o jogo importa:
+  build/three.module.js, build/three.core.js
+  examples/jsm/loaders/GLTFLoader.js
+  examples/jsm/utils/BufferGeometryUtils.js, examples/jsm/utils/SkeletonUtils.js

@@ -1,0 +1,324 @@
+// Junta tudo: regra em passo fixo, desenho a cada quadro.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { BOSQUE } from './regras/bosque.js';
+import { criaGrade } from './regras/grade.js';
+import { direcaoTeclas } from './regras/movimento.js';
+import { criaMundo, ordenaAndar, ordenaAtaque, passoMundo, beber, gastaPonto, recomeca } from './regras/combate.js';
+import { criaCaca, alternaCaca, comandoJogador, passoCaca, situacao, poucaVida } from './regras/caca.js';
+import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
+import { aplicaZoom } from './regras/zoom.js';
+import { criaPassoFixo } from './regras/passo-fixo.js';
+import { criaCena } from './desenho/cena.js';
+import { criaMapa } from './desenho/mapa.js';
+import { carregaModelo, criaPersonagem } from './desenho/personagem.js';
+import { criaCamera } from './desenho/camera.js';
+import { carregaArmas } from './desenho/armado.js';
+import { criaTeste } from './desenho/teste50.js';
+import { criaCombateVisual } from './desenho/combate.js';
+import { criaPainel } from './desenho/painel.js';
+import { criaEntrada } from './entrada.js';
+import { criaGuarda } from './guarda.js';
+
+const $ = (id) => document.getElementById(id);
+
+async function abre() {
+  const grade = criaGrade(BOSQUE, CONFIG.heroi.raio, CONFIG.grade.celula);
+  const guarda = criaGuarda(CONFIG.salvar.cada), salvo = guarda.le(), lido = leSalvo(CONFIG, salvo);
+  if (salvo && !lido) guarda.copia('estragado');
+  else if (lido?.antigo) guarda.copia('versao1');
+  const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
+  const { heroi, lobos } = mundo;
+  const caca = criaCaca();
+  const { renderer, cena, seguirLuz, marcar, apagaMarca } = criaCena($('jogo'));
+  const mapa = criaMapa(BOSQUE, grade, CONFIG);
+  cena.add(mapa.grupo);
+  const [modelo, armas] = await Promise.all([carregaModelo(CONFIG.modelo), carregaArmas(CONFIG.armas)]);
+  console.log(`Trilhas de animação: ${modelo.trilhas.antes} -> ${modelo.trilhas.depois}`);
+  const boneco = criaPersonagem(modelo, CONFIG.passada, { capa: CONFIG.capa, armas, golpe: CONFIG.golpe, duracao: CONFIG.combate.heroi.intervalo });
+  cena.add(boneco.objeto);
+  const vista = criaCamera(CONFIG.camera);
+  const teste = criaTeste({ cfg: CONFIG, camera: vista.camera, renderer, cena, modelo });
+
+  let zoom = CONFIG.zoom.inicial, guardado = null, repete = 0, rumo = heroi.rumo;
+  const anterior = { x: heroi.x, z: heroi.z };
+  const anteriores = lobos.map((l) => ({ x: l.x, z: l.z }));
+  const combate = criaCombateVisual({ cena, camera: vista.camera, renderer, mundo, cfg: CONFIG, boneco });
+
+  const painel = criaPainel({
+    mundo,
+    cfg: CONFIG,
+    gasta: (atributo) => gastaPonto(mundo, atributo),
+    recomeca() {
+      recomeca(mundo);
+      Object.assign(caca, criaCaca());
+      saltou();
+      grava();
+    },
+  });
+  // Teste dos 50: o jogo está parado e o salvo não é tocado
+  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes);
+  const grava = () => { if (!teste.rodando) guarda.grava(texto()); };
+  addEventListener('pagehide', grava);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) grava(); });
+
+  // repetindo: o botão continua segurado; só um clique novo desfaz o golpe em curso
+  function manda(repetindo = false) {
+    if (heroi.morto) return;
+    const { x, y } = entrada.mouse, tela = renderer.domElement;
+    const lobo = vista.noCorpo(x, y, tela, lobos.filter((l) => !l.morto), CONFIG.folgaAlvo, (l) => CONFIG.visual.voo[l.tipo] ?? 0);
+    if (lobo) { ordenaAtaque(mundo, lobo); return; }
+    const p = vista.noChao(x, y, tela);
+    if (!p) return;
+    const fim = ordenaAndar(mundo, p.x, p.z, repetindo);
+    if (fim) marcar(fim[0], fim[1], true);
+    else marcar(p.x, p.z, false);
+  }
+
+  // velocidade do herói no mundo, suavizada, para a capa
+  const vel = new THREE.Vector3(), ondeEstava = new THREE.Vector3(heroi.x, 0, heroi.z);
+  function vesteCapa(dt, x, z) {
+    if (!boneco.capa) return;
+    if (boneco.capa.novo) { vel.set(0, 0, 0); ondeEstava.set(x, 0, z); }
+    if (dt > 0) {
+      const f = 1 - Math.exp(-dt * CONFIG.capa.suave);
+      vel.x += ((x - ondeEstava.x) / dt - vel.x) * f;
+      vel.z += ((z - ondeEstava.z) / dt - vel.z) * f;
+      ondeEstava.set(x, 0, z);
+    }
+    boneco.capa.atualiza(dt, vel);
+  }
+  const recomecaCapa = () => { if (boneco.capa) boneco.capa.novo = true; };
+
+  function fimDoTeste() {
+    Object.assign(heroi, guardado.heroi);
+    zoom = guardado.zoom;
+    Object.assign(anterior, { x: heroi.x, z: heroi.z });
+    mapa.blocos.visible = true;
+    combate.mostra(true);
+    recomecaCapa();
+    ajusta();
+    vista.segue(heroi.x, heroi.z, zoom, null);
+    guardado = null;
+    $('andamento').textContent = '';
+  }
+
+  const entrada = criaEntrada(renderer.domElement, {
+    clique() {
+      if (teste.rodando) return;
+      repete = CONFIG.repeteClique;
+      comandoJogador(caca, mundo);       // antes da ordem: larga o alvo da caça
+      manda();
+    },
+    caca() { if (!teste.rodando) alternaCaca(caca, mundo); },
+    painel() { if (!teste.rodando) painel.alterna(); },
+    alternaCorrida() { heroi.correndo = !heroi.correndo; },
+    rola(delta) { if (!teste.rodando) zoom = aplicaZoom(zoom, delta, CONFIG.zoom); },
+    teste() {
+      if (teste.rodando) return;
+      $('resultado').hidden = true;
+      painel.fecha();
+      guardado = { heroi: { x: heroi.x, z: heroi.z, rumo: heroi.rumo, rota: [], estado: 'parado' }, zoom };
+      Object.assign(heroi, { x: 0, z: 0, rumo: CONFIG.camera.giro * (Math.PI / 180), rota: [], estado: 'parado' });
+      Object.assign(anterior, { x: 0, z: 0 });
+      rumo = heroi.rumo;
+      zoom = CONFIG.zoom.max;
+      mapa.blocos.visible = false;          // os bonecos andam sem colisão
+      combate.mostra(false);                // e o combate fica pausado
+      recomecaCapa();
+      vista.segue(0, 0, zoom, null);
+      teste.comeca();
+      ajusta();
+    },
+    cancela() {
+      painel.fecha();
+      $('resultado').hidden = true;
+      if (teste.rodando) { teste.termina(); fimDoTeste(); }
+    },
+  });
+
+  $('botao-teste').addEventListener('click', (e) => { e.currentTarget.blur(); dispara('KeyB'); });
+  // os botões nunca ficam com o foco: Espaço é só o golpe
+  for (const [id, tecla] of [['botao-caca', 'KeyT'], ['botao-pocao', 'KeyR'], ['botao-painel', 'KeyP']]) {
+    $(id).addEventListener('mousedown', (e) => e.preventDefault());
+    $(id).addEventListener('click', (e) => { e.currentTarget.blur(); dispara(tecla); });
+  }
+  $('fechar').addEventListener('click', () => { $('resultado').hidden = true; });
+  $('copiar').addEventListener('click', () => navigator.clipboard.writeText($('texto').textContent));
+  const dispara = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));
+
+  addEventListener('resize', ajusta);
+  // durante o teste desenha sempre no tamanho da spec, encaixado na janela
+  function ajusta() {
+    const [largura, altura] = teste.rodando ? CONFIG.teste.desenho : [innerWidth, innerHeight];
+    renderer.setPixelRatio(teste.rodando ? 1 : Math.min(devicePixelRatio || 1, 1.5));
+    renderer.setSize(largura, altura, false);
+    const escala = Math.min(innerWidth / largura, innerHeight / altura);
+    renderer.domElement.style.width = `${largura * escala}px`;
+    renderer.domElement.style.height = `${altura * escala}px`;
+    vista.camera.aspect = largura / altura;
+    vista.camera.updateProjectionMatrix();
+  }
+  ajusta();
+
+  const fixo = criaPassoFixo(CONFIG.passoFixo, CONFIG.maxPassos);
+  function regra(dt) {
+    anterior.x = heroi.x; anterior.z = heroi.z;
+    lobos.forEach((l, i) => { anteriores[i].x = l.x; anteriores[i].z = l.z; });
+    const golpe = entrada.golpe(), pocao = entrada.pocao();
+    if (teste.rodando) return;
+    if (pocao) beber(mundo);             // não é comando: não pausa a caça nem interrompe o descanso
+    const t = entrada.teclas();
+    const direcao = direcaoTeclas(t.cima, t.baixo, t.esquerda, t.direita, CONFIG.camera.giro);
+    if (!direcao && entrada.mouse.segurando) {
+      repete -= dt;
+      // segurando num lobo, fica nele até cair; o resto segue o cursor
+      if (repete <= 0) { repete = CONFIG.repeteClique; if (!heroi.alvo) manda(true); }
+    }
+    const comando = golpe || t.cima || t.baixo || t.esquerda || t.direita || entrada.mouse.segurando;
+    passoCaca(caca, mundo, comando, dt);
+    const morto = heroi.morto;
+    passoMundo(mundo, { direcao, golpe }, dt);
+    if (morto && !heroi.morto) saltou();
+  }
+
+  // o herói mudou de lugar de uma vez: nada de suavizar o caminho até lá
+  function saltou() {
+    Object.assign(anterior, { x: heroi.x, z: heroi.z });
+    lobos.forEach((l, i) => Object.assign(anteriores[i], { x: l.x, z: l.z }));
+    rumo = heroi.rumo;
+    recomecaCapa();
+    entrada.mouse.segurando = false;
+    vista.segue(heroi.x, heroi.z, zoom, null);
+  }
+
+  function mostraCaca() {
+    const botao = $('botao-caca'), agora = situacao(caca);
+    const texto = agora === 'cacando' ? 'Caçando (T)' : agora === 'descansando' ? 'Descansando (T)' : agora === 'pausada' ? `Caça volta em ${Math.ceil(caca.pausa - 1e-9)} s (T)` : 'Caça desligada (T)';
+    if (botao.textContent !== texto) botao.textContent = texto;
+    if (botao.dataset.caca !== agora) botao.dataset.caca = agora;
+  }
+
+  function mostraPocao() {
+    const botao = $('botao-pocao'), texto = `Poção (R): ${heroi.pocoes}`, vazio = String(!heroi.pocoes);
+    if (botao.textContent !== texto) botao.textContent = texto;
+    if (botao.dataset.vazio !== vazio) botao.dataset.vazio = vazio;
+  }
+
+  // nome do lugar ao entrar nele, e ao entrar na área segura
+  let mostrado = null, resta = 0;
+  function mostraLugar(dt) {
+    const el = $('lugar');
+    if (mundo.lugar !== mostrado) {
+      mostrado = mundo.lugar;
+      resta = CONFIG.visual.avisoLugar;
+      el.querySelector('span').textContent = mostrado.nome;
+      el.querySelector('small').hidden = !mostrado.segura;
+    }
+    resta = Math.max(0, resta - dt);
+    el.hidden = !resta || teste.rodando;
+    el.style.opacity = Math.min(1, resta / 0.6);
+  }
+
+  let antes = null, quadros = 0, soma = 0;
+  function quadro(agora) {
+    const ms = antes === null ? 0 : agora - antes;
+    antes = agora;
+    const dt = Math.min(0.1, ms / 1000);
+    const sobra = fixo(dt, regra);
+    const x = anterior.x + (heroi.x - anterior.x) * sobra, z = anterior.z + (heroi.z - anterior.z) * sobra;
+    const volta = Math.atan2(Math.sin(heroi.rumo - rumo), Math.cos(heroi.rumo - rumo));
+    rumo += volta * (1 - Math.exp(-dt * CONFIG.heroi.giro));
+    boneco.objeto.position.set(x, 0, z);
+    boneco.objeto.rotation.y = rumo;
+    if (teste.rodando) teste.anda(dt);
+    else combate.consome();                 // antes de animar: o golpe começa no mesmo quadro
+    boneco.anima(dt, heroi.estado, heroi.correndo ? CONFIG.heroi.correr : CONFIG.heroi.andar, heroi.morto && !teste.rodando);
+    vista.segue(x, z, zoom, dt);
+    seguirLuz(vista.foco.x, vista.foco.z);
+    mapa.descobre(x, z, dt);
+    apagaMarca(dt, heroi.rota.length > 0 && !heroi.alvo);
+    // pouca vida: barra e texto piscam juntos
+    const alerta = poucaVida(mundo) && (agora / 1000) % CONFIG.visual.piscaVida < CONFIG.visual.piscaVida / 2;
+    if (!teste.rodando) combate.desenha(dt, sobra, anteriores, x, z, alerta);
+    // depois da animação, da posição e do tombo
+    const antesDaCapa = performance.now();
+    vesteCapa(dt, x, z);
+    const custo = window.jogo.custoCapa;
+    custo.push(performance.now() - antesDaCapa);
+    if (custo.length > 600) custo.shift();
+    renderer.render(cena, vista.camera);
+
+    if (teste.rodando && ms > 0) {
+      const { andamento, resultado } = teste.mede(ms);
+      if (andamento) $('andamento').textContent = andamento;
+      if (resultado) {
+        window.jogo.resultado = resultado;
+        $('texto').textContent = resultado.texto;
+        $('resultado').hidden = false;
+        console.log(resultado.texto);
+        fimDoTeste();
+      }
+    }
+    const vida = `Vida ${heroi.vida}/${heroi.vidaMax}`;
+    if ($('vida').textContent !== vida) $('vida').textContent = vida;
+    $('vida').classList.toggle('alerta', alerta);
+    mostraCaca();
+    mostraPocao();
+    painel.mostra(dt);
+    mostraLugar(dt);
+    if (!teste.rodando) guarda.anda(dt, texto);
+    if ($('sem-salvar').hidden === guarda.falhou) $('sem-salvar').hidden = !guarda.falhou;
+    quadros++; soma += ms;
+    if (soma >= 500) {
+      $('fps').textContent = `${Math.round((quadros * 1000) / soma)} FPS | ${heroi.correndo ? 'correndo' : 'andando'}`;
+      quadros = 0; soma = 0;
+    }
+    requestAnimationFrame(quadro);
+  }
+
+  // leitura para conferência automática
+  window.jogo = {
+    heroi,
+    pronto: null,
+    resultado: null,
+    estado: () => ({
+      x: heroi.x, z: heroi.z, estado: heroi.estado, correndo: heroi.correndo, rota: heroi.rota.length, zoom,
+      distancia: vista.distancia, giro: vista.camera.quaternion.toArray(), teste: teste.rodando,
+      chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
+      caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa }, poucaVida: poucaVida(mundo),
+      pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
+      progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
+      vida: heroi.vida, vidaMax: heroi.vidaMax, morto: heroi.morto, rumo: heroi.rumo, alvo: heroi.alvo?.id ?? null,
+      geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures,
+      lobos: lobos.map(({ id, tipo, x, z, vida, morto, alerta, manso, volta }) => ({ id, tipo, x, z, vida, morto, alerta, manso, volta })),
+    }),
+    // onde um ponto do chão aparece na tela, em pixels
+    naTela(px, pz) {
+      const v = vista.camera.position.clone().set(px, 0, pz).project(vista.camera);
+      return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+    },
+    teste,
+    // a capa: tempo de processador por quadro (ms) e posições dos nós
+    custoCapa: [],
+    nosDaCapa: () => boneco.capa?.nos(),
+    mundo,
+    mapa,
+    lugar: () => mundo.lugar,
+    caca,
+    boneco,
+    cfg: CONFIG,
+  };
+
+  vista.segue(heroi.x, heroi.z, zoom, null);
+  renderer.render(cena, vista.camera);
+  window.jogo.pronto = performance.now();
+  console.log(`Aberto em ${(window.jogo.pronto / 1000).toFixed(2)} s`);
+  $('carregando').hidden = true;
+  requestAnimationFrame(quadro);
+}
+
+abre().catch((erro) => {
+  console.error(erro);
+  $('carregando').textContent = `Não consegui abrir o jogo: ${erro.message}`;
+});

@@ -1,0 +1,89 @@
+// Todas as constantes do jogo num lugar só. Metros, segundos e graus.
+// Os números de combate vêm da demo, medidos em pontos de tela: 1 m = 84 pontos (spec 02).
+const m = (pontos) => pontos / 84;
+
+const LOBO = {
+  nome: 'Lobo das fivelas', saque: { couro: 1 },
+  vida: 93, dano: 9, velocidade: m(133), percebe: m(195), morde: m(74), intervalo: 1.65, primeiro: 0.9,
+  volta: [6.9, 8.3], raio: 0.35,      // o mesmo raio do herói: os dois usam a mesma grade de caminho
+  rota: 0.2,                          // de quanto em quanto tempo refaz o caminho
+  // sem alvo (spec 06): anda até um ponto a até "raio" da origem, para um tempo sorteado e escolhe outro;
+  // inicio: nenhum ponto de passeio mais perto que isto do começo do mapa
+  passeio: { raio: 5, velocidade: 0.8, para: [2, 5], inicio: 3 },
+  desiste: m(380),                    // além do raio do passeio: a partir daí larga o herói
+  voltando: m(155),                   // velocidade de volta à origem; a vida só enche ao chegar
+};
+
+export const CONFIG = {
+  passoFixo: 1 / 60,
+  maxPassos: 8,                       // por quadro; evita disparada depois de um engasgo
+  heroi: {
+    raio: 0.35,
+    correr: 4.0,                      // m/s
+    andar: 1.25,
+    giro: 14,                         // rapidez com que o corpo vira (só desenho)
+  },
+  // velocidade em que cada animação não desliza o pé (medida do modelo)
+  passada: { andar: 1.19, correr: 4.33 },
+  grade: { celula: 0.25 },
+  folgaClique: 1.0,                   // clique dentro de um bloco vai para o ponto livre até esta distância
+  repeteClique: 0.1,                  // botão segurado: recalcula o destino
+  camera: { inclinacao: 49, giro: 45, campo: 30, alvo: 0.9, suave: 9 },
+  zoom: { min: 9, max: 27, inicial: 20.5, rolagem: 0.0009 },
+  combate: {
+    heroi: {
+      vida: 120, dano: 21, intervalo: 0.53, alcance: m(126), volta: 3,
+      contato: 0.165,                 // do começo do golpe até a lâmina passar pela frente (igual ao clipe)
+      emenda: 0.9,                    // sem bater por este tempo, a sequência recomeça no primeiro corte
+    },
+    // os tipos de bicho (spec 08; números de content/vila/monstros.json). O que não é repetido aqui é igual ao do lobo
+    lobo: LOBO,
+    broto: { ...LOBO, nome: 'Broto de névoa', saque: { fibra: 1 }, vida: 54, dano: 5, velocidade: m(101), volta: [5.5, 7.6] },
+    morcego: { ...LOBO, nome: 'Morcego de bronze', saque: { po: 1 }, vida: 58, dano: 5, velocidade: m(101), volta: [6.2, 9] },
+    curaAbate: 13,
+    pocao: { quantas: 3, cura: 55 },  // poção rubra (spec 05): vale também no manual
+  },
+  // caça automática (spec 03). procura: sem alvo, de quanto em quanto tempo; volta: depois do último comando;
+  // poucaVida: fração da vida abaixo da qual a barra pisca
+  caca: { procura: 0.25, volta: 3, poucaVida: 0.3 },
+  // poção e descanso na caça (spec 05). bebe e abaixo: fração da vida (bebe sozinho; sem poção, descansa);
+  // cura: vida por pulso; cada: segundos entre pulsos
+  descanso: { bebe: 0.3, abaixo: 0.5, cura: 6, cada: 1 },
+  // XP, nível e moedas (spec 07). pontos: ganhos por nível; porPonto: força = dano, agilidade = velocidade de ataque,
+  // vitalidade = vida; vidaLobo: a mais, de qualquer bicho, por nível do herói acima do 1
+  progresso: {
+    maximo: 60, pontos: 5,
+    abate: { xp: 10, moedas: 2 },     // o material é o "saque" de cada tipo de bicho
+    porPonto: { forca: 1, agilidade: 0.012, vitalidade: 4 },
+    vidaLobo: 0.012,
+    limite: { moedas: 1e10, material: 1e8 },
+    // a barra de XP da demo (src/game.js). minutos: [nível, minutos para subir]; abates: por minuto, em cada nível
+    barra: {
+      parte: 0.7, degrau: 50,
+      minutos: [[1, 5], [10, 15], [20, 30], [30, 50], [40, 80], [50, 120], [59, 180]],
+      abates: [
+        36.95, 37.65, 38.23, 39.27, 40.47, 41.7, 42.33, 42.87, 43.22, 43.45, 43.62, 43.83, 43.83, 43.83, 43.83, 44.03, 44.13, 44.37, 44.43, 44.43,
+        45.1, 45.4, 45.6, 45.6, 45.87, 45.97, 46.27, 46.53, 46.7, 46.7, 46.87, 47.3, 47.4, 47.63, 47.63, 47.8, 47.8, 47.8, 47.8, 47.8,
+        47.8, 47.8, 47.8, 47.83, 47.83, 47.83, 47.83, 47.87, 47.87, 47.87, 48.03, 48.13, 48.23, 48.23, 48.23, 48.23, 48.23, 48.23, 48.23,
+      ],
+    },
+  },
+  salvar: { cada: 1 },                // segundos entre gravações, no máximo; ao esconder ou fechar a aba grava na hora
+  folgaAlvo: 0.6,                     // clique a até esta distância do corpo do lobo conta como nele
+  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
+  // árvore ou muro na frente do herói. resta: quanto continua visível; folga: metros em volta dele; suave: rapidez
+  transparencia: { resta: 0.2, folga: 1.1, suave: 9 },
+  // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;
+  // forma: quanto guarda o corte; folga: distância do corpo / altura; suave: rapidez com que sente a mudança de velocidade
+  capa: { vento: 1, peso: 1, onda: 1, forma: 1, folga: 0.0147, suave: 8 },
+  modelo: 'assets/tanker.glb',
+  // peças na mão do herói. pos e giro: encaixe no osso (saem de .claude/outputs/golpe-espada/scripts/comum.py)
+  armas: {
+    golpes: 'assets/tanker-golpes.glb',
+    espada: { url: 'assets/tanker-espada.glb', osso: 'mixamorigRightHand', pos: [-0.031, 0.071, -0.013], giro: [0.50153, 0.71625, 0.27832, 0.39748] },
+    escudo: { url: 'assets/tanker-escudo.glb', osso: 'mixamorigLeftForeArm', pos: [0.008, 0.17, -0.06], giro: [0, 1, 0, 0] },
+  },
+  // só desenho. entra/sai: rapidez da mistura (1/s); trava: parada da lâmina ao acertar (s); recuo: quanto o lobo cede (m)
+  golpe: { entra: 38, sai: 11, troca: 14, trava: 0.04, recuo: 0.13, rastro: { base: 0.5, ponta: 0.84, dura: 0.085, forca: 0.32 } },
+  teste: { desenho: [1920, 1080], bonecos: 50, aquecimento: 3, duracao: 60, colunas: 10, espacoX: 2.0, espacoY: 2.3, volta: 0.55, teto60: 16.7, teto30: 33.3 },
+};

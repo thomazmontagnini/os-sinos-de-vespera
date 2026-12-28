@@ -1,0 +1,75 @@
+// Progresso do herói: ganho, nível, pontos, efeito nos atributos e o que vai para o salvo.
+// Não conhece tela nem navegador: quem guarda e lê o texto é o guarda.js.
+export const MATERIAIS = ['couro', 'fibra', 'po'];
+const ATRIBUTOS = ['forca', 'agilidade', 'vitalidade'];
+const EPS = 1e-9;
+
+export const novoProgresso = () => ({ nivel: 1, xp: 0, moedas: 0, couro: 0, fibra: 0, po: 0, forca: 0, agilidade: 0, vitalidade: 0 });
+
+export const noMaximo = (cfg, p) => p.nivel >= cfg.progresso.maximo;
+const ganhos = (cfg, p) => cfg.progresso.pontos * (p.nivel - 1);
+const gastos = (p) => ATRIBUTOS.reduce((soma, a) => soma + p[a], 0);
+export const pontosLivres = (cfg, p) => ganhos(cfg, p) - gastos(p);
+
+// XP para sair do nível (regra da demo, src/game.js): minutos desejados x XP por minuto, em degraus. 0 no último nível.
+export function barraDoNivel(cfg, nivel) {
+  const { maximo, abate, barra: b } = cfg.progresso;
+  if (nivel < 1 || nivel >= maximo) return 0;
+  const i = b.minutos.findIndex(([n], k) => k > 0 && nivel <= n);
+  const [n0, m0] = b.minutos[i - 1], [n1, m1] = b.minutos[i];
+  const minutos = m0 + ((m1 - m0) * (nivel - n0)) / (n1 - n0);
+  const missoes = nivel === 1 ? 2 : 4 + 2 * Math.floor((nivel - 2) / 5);
+  return b.degrau * Math.round((abate.xp * (3 * missoes + b.abates[nivel - 1] * minutos)) / b.parte / b.degrau);
+}
+
+// Um abate; saque: { material: quantidade } do bicho. Devolve quantos níveis subiu; o XP que sobra passa para a barra seguinte.
+export function ganhaAbate(cfg, p, saque = cfg.combate.lobo.saque) {
+  const { abate, limite } = cfg.progresso;
+  p.moedas = Math.min(limite.moedas, p.moedas + abate.moedas);
+  for (const nome in saque) p[nome] = Math.min(limite.material, p[nome] + saque[nome]);
+  if (noMaximo(cfg, p)) return 0;
+  const antes = p.nivel;
+  p.xp += abate.xp;
+  while (!noMaximo(cfg, p) && p.xp >= barraDoNivel(cfg, p.nivel)) p.xp -= barraDoNivel(cfg, p.nivel++);
+  if (noMaximo(cfg, p)) p.xp = 0;
+  return p.nivel - antes;
+}
+
+export function poePonto(cfg, p, atributo) {
+  if (!ATRIBUTOS.includes(atributo) || pontosLivres(cfg, p) < 1) return false;
+  p[atributo]++;
+  return true;
+}
+
+// Valores finais do herói; os de base, no config.js, não mudam.
+// ritmo: quantas vezes mais rápido que sem Agilidade. O intervalo de base é o que o passo fixo já dava (32 passos).
+export function atributos(cfg, p) {
+  const c = cfg.combate.heroi, q = cfg.progresso.porPonto, ritmo = 1 + q.agilidade * p.agilidade;
+  const intervalo = Math.ceil(c.intervalo / cfg.passoFixo - EPS) * cfg.passoFixo;
+  return { dano: c.dano + q.forca * p.forca, vidaMax: c.vida + q.vitalidade * p.vitalidade, ritmo, intervalo: intervalo / ritmo, contato: c.contato / ritmo };
+}
+
+export const vidaDoLobo = (cfg, p) => vidaDoBicho(cfg, p, 'lobo');
+export const vidaDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].vida * (1 + cfg.progresso.vidaLobo * (p.nivel - 1)));
+
+// versão 1 (spec 07): só couro. versão 2 (spec 08): fibra e pó de bronze também
+const VERSAO = 2;
+export const textoDoSalvo = (progresso, pocoes) => JSON.stringify({ versao: VERSAO, ...progresso, pocoes });
+
+// Devolve { progresso, pocoes } (e antigo: true se veio da versão 1), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
+export function leSalvo(cfg, texto) {
+  let d;
+  try { d = JSON.parse(texto); } catch { return null; }
+  if (d === null || typeof d !== 'object' || ![1, VERSAO].includes(d.versao)) return null;
+  const antigo = d.versao === 1;
+  if (antigo) Object.assign(d, { fibra: 0, po: 0 });
+  const { maximo, limite } = cfg.progresso;
+  const inteiro = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  if (!inteiro(d.nivel, 1, maximo) || !inteiro(d.xp, 0, Math.max(0, barraDoNivel(cfg, d.nivel) - 1))) return null;
+  if (!inteiro(d.moedas, 0, limite.moedas) || !MATERIAIS.every((nome) => inteiro(d[nome], 0, limite.material))) return null;
+  if (!inteiro(d.pocoes, 0, cfg.combate.pocao.quantas)) return null;
+  if (!ATRIBUTOS.every((a) => inteiro(d[a], 0, ganhos(cfg, d))) || gastos(d) > ganhos(cfg, d)) return null;
+  const progresso = novoProgresso();
+  for (const campo in progresso) progresso[campo] = d[campo];
+  return { progresso, pocoes: d.pocoes, ...(antigo && { antigo }) };
+}

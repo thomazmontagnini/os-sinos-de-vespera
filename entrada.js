@@ -1,0 +1,62 @@
+// Mouse e teclado. Só recolhe o que o jogador fez; quem decide é o main.
+const ANDAR = { KeyW: 'cima', ArrowUp: 'cima', KeyS: 'baixo', ArrowDown: 'baixo', KeyA: 'esquerda', ArrowLeft: 'esquerda', KeyD: 'direita', ArrowRight: 'direita' };
+
+export function criaEntrada(tela, acoes) {
+  const apertadas = new Set();
+  const mouse = { x: 0, y: 0, segurando: false };
+  let espaco = false, apertou = false, bebeu = false;
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (ANDAR[e.code]) { apertadas.add(e.code); e.preventDefault(); return; }
+    // o preventDefault impede rolar a página e "clicar" no botão focado
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) espaco = apertou = true; return; }
+    if (e.repeat) return;
+    if (e.code === 'KeyZ') acoes.alternaCorrida();
+    else if (e.code === 'KeyB') acoes.teste();
+    else if (e.code === 'KeyT') acoes.caca();
+    else if (e.code === 'KeyP') acoes.painel();
+    else if (e.code === 'KeyR') bebeu = true;
+    else if (e.code === 'Escape') acoes.cancela();
+  });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); espaco = false; }
+    apertadas.delete(e.code);
+  });
+  addEventListener('blur', () => { apertadas.clear(); mouse.segurando = false; espaco = apertou = bebeu = false; });
+  tela.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    Object.assign(mouse, { x: e.clientX, y: e.clientY, segurando: true });
+    tela.setPointerCapture(e.pointerId);
+    acoes.clique();
+  });
+  tela.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  for (const tipo of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    tela.addEventListener(tipo, () => { mouse.segurando = false; });
+  }
+  tela.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return;
+    e.preventDefault();
+    acoes.rola(e.deltaY * (e.deltaMode === 1 ? 33 : 1));
+  }, { passive: false });
+  return {
+    mouse,
+    // Espaço segurado, ou um toque que ainda não foi visto pela regra
+    golpe() {
+      const sim = espaco || apertou;
+      apertou = false;
+      return sim;
+    },
+    // um toque em R (ou no botão) que ainda não foi visto pela regra
+    pocao() {
+      const sim = bebeu;
+      bebeu = false;
+      return sim;
+    },
+    teclas() {
+      const t = { cima: false, baixo: false, esquerda: false, direita: false };
+      for (const c of apertadas) t[ANDAR[c]] = true;
+      return t;
+    },
+  };
+}
