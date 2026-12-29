@@ -1,6 +1,6 @@
 // Peças no chão (spec 13): bloco, facho de luz e nome. Só mostra o que está em mundo.chao; quem manda pegar é o main.
 import * as THREE from 'three';
-import { pecaDe } from '../regras/itens.js';
+import { baseDe } from '../regras/itens.js';
 
 const ALTO = 3.2, VAO = 3;       // altura do facho, em metros; espaço entre os nomes, em pixels
 
@@ -33,7 +33,7 @@ export function criaChao({ cena, camera, tela, mundo, cfg }) {
   }
 
   function cria(p) {
-    const { nome, raridade } = pecaDe(cfg, p.id), el = Object.assign(document.createElement('div'), { className: raridade, textContent: nome });
+    const { raridade } = p, { nome } = baseDe(cfg, p.base), el = Object.assign(document.createElement('div'), { className: raridade, textContent: nome });
     el.dataset.uid = p.uid;
     camada.append(el);
     const m = materiaisDe(raridade, el), corpo = new THREE.Group();
@@ -48,9 +48,11 @@ export function criaChao({ cena, camera, tela, mundo, cfg }) {
     return { peca: p, el, corpo, larg: el.offsetWidth, alt: el.offsetHeight, frente: p.x * ux + p.z * uz, vaga: null };
   }
 
-  // Um lugar para o nome dentro da tela, fora dos painéis e dos nomes já postos: sobe até caber; se passar do topo, desce.
-  function achaVaga(n, x, y, postos, tampas, fundo) {
-    for (const sobe of [true, false]) {
+  // Um lugar para o nome dentro da tela, fora dos painéis e dos nomes já postos: sobe até caber; se passar do topo, desce;
+  // com a coluna cheia, tenta ao lado dela.
+  function achaVaga(n, x0, y, postos, tampas, fundo) {
+    for (const [lados, sobe] of [[0, true], [0, false], [-1, true], [1, true], [-1, false], [1, false], [-2, true], [2, true]]) {
+      const x = x0 + lados * (n.larg + VAO);
       let topo = Math.min(y, fundo - n.alt);
       for (let vez = 0; vez < 60 && topo >= 0 && topo + n.alt <= fundo; vez++) {
         const bate = (r) => topo < r.bottom + VAO && topo + n.alt + VAO > r.top;
@@ -63,6 +65,9 @@ export function criaChao({ cena, camera, tela, mundo, cfg }) {
     }
     return null;
   }
+
+  // a janela estreita usa letra menor
+  addEventListener('resize', () => { for (const n of pecas.values()) Object.assign(n, { larg: n.el.offsetWidth, alt: n.el.offsetHeight }); });
 
   return {
     // esconde: Teste dos 50; limpo: câmera de perto, sem nomes. Chamar depois de a câmera andar

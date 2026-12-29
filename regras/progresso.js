@@ -45,13 +45,15 @@ export function poePonto(cfg, p, atributo) {
 
 // Valores finais do herói; os de base, no config.js, não mudam.
 // ritmo: quantas vezes mais rápido que sem Agilidade. O intervalo de base é o que o passo fixo já dava (32 passos).
-// pecas: a soma do que está equipado (somaPecas, em itens.js).
-export function atributos(cfg, p, pecas = { dano: 0, cadencia: 0, vida: 0 }) {
+// pecas: a soma do que está equipado (somaPecas, em itens.js). curaAbate: vida por abate; correr e andar: m/s.
+export function atributos(cfg, p, pecas = { dano: 0, cadencia: 0, vida: 0, curaAbate: 0, movimento: 0 }) {
   const c = cfg.combate.heroi, q = cfg.progresso.porPonto, ritmo = 1 + q.agilidade * p.agilidade + pecas.cadencia / 100;
   const intervalo = Math.ceil(c.intervalo / cfg.passoFixo - EPS) * cfg.passoFixo;
+  const passo = 1 + Math.min(cfg.itens.tetoMovimento, pecas.movimento) / 100;
   return {
     dano: c.dano + q.forca * p.forca + pecas.dano, vidaMax: c.vida + q.vitalidade * p.vitalidade + pecas.vida, ritmo,
     intervalo: intervalo / ritmo, contato: c.contato / ritmo,
+    curaAbate: cfg.combate.curaAbate + pecas.curaAbate, correr: cfg.heroi.correr * passo, andar: cfg.heroi.andar * passo,
   };
 }
 
@@ -59,24 +61,25 @@ export const vidaDoLobo = (cfg, p) => vidaDoBicho(cfg, p, 'lobo');
 export const vidaDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].vida * (1 + cfg.progresso.vidaLobo * (p.nivel - 1)));
 export const danoDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].dano * (1 + cfg.progresso.danoBicho * (p.nivel - 1)));
 
-// versão 1 (spec 07): só couro. versão 2 (spec 08): fibra e pó de bronze também
-const VERSAO = 2;
+// versão 1 (spec 07): só couro. versão 2 (spec 08): fibra e pó de bronze também.
+// versão 3 (spec 14): cada peça é um exemplar, e as do chão também são salvas
+const VERSAO = 3;
 // raio: tamanho do círculo da caça (spec 09); só entra no texto depois que o jogador mexe nele.
 // É opcional e não muda a versão: os salvos de antes valem, e quem não o conhece ignora.
-// itens e equipado (spec 12): só IDs, também opcionais; entram no texto depois da primeira peça.
-export function textoDoSalvo(progresso, pocoes, raio, itens) {
+// itens, equipado e chao também são opcionais: entram no texto depois da primeira peça. Os números da base não são gravados.
+export function textoDoSalvo(progresso, pocoes, raio, itens, chao) {
   const pecas = itens?.achados.length ? { itens: itens.achados, equipado: itens.equipado } : {};
-  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, ...pecas });
+  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, ...pecas, chao: chao?.length ? chao : undefined });
 }
 
-// Devolve { progresso, pocoes } (com antigo: true se veio da versão 1, raio se havia um que serve, itens se há peça,
+// Devolve { progresso, pocoes } (com antigo: a versão, se não é a de hoje; raio se havia um que serve; itens e chao se há peça;
 // e descartou: true se alguma peça do texto não valia), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
 export function leSalvo(cfg, texto) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
-  if (d === null || typeof d !== 'object' || ![1, VERSAO].includes(d.versao)) return null;
-  const antigo = d.versao === 1;
-  if (antigo) Object.assign(d, { fibra: 0, po: 0 });
+  if (d === null || typeof d !== 'object' || ![1, 2, VERSAO].includes(d.versao)) return null;
+  const antigo = d.versao < VERSAO && d.versao;
+  if (antigo === 1) Object.assign(d, { fibra: 0, po: 0 });
   const { maximo, limite } = cfg.progresso;
   const inteiro = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
   if (!inteiro(d.nivel, 1, maximo) || !inteiro(d.xp, 0, Math.max(0, barraDoNivel(cfg, d.nivel) - 1))) return null;
@@ -86,9 +89,9 @@ export function leSalvo(cfg, texto) {
   const progresso = novoProgresso();
   for (const campo in progresso) progresso[campo] = d[campo];
   const { min, max } = cfg.circulo;      // raio estranho não derruba o progresso: vale o tamanho inicial
-  const { itens, descartou } = leItens(cfg, d.nivel, d);      // peça que não vale também não derruba o progresso
+  const { itens, chao, descartou } = leItens(cfg, d.nivel, d);      // peça que não vale também não derruba o progresso
   return {
     progresso, pocoes: d.pocoes, ...(antigo && { antigo }), ...(inteiro(d.raio, min, max) && { raio: d.raio }),
-    ...(itens.achados.length && { itens }), ...(descartou && { descartou }),
+    ...(itens.achados.length && { itens }), ...(chao.length && { chao }), ...(descartou && { descartou }),
   };
 }

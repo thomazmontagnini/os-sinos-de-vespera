@@ -50,32 +50,46 @@
   #painel button:disabled { opacity: 0.35; cursor: default; }
   #painel .fim { padding-top: 9px; border-top: 1px solid #4a4030; }
   #painel .perigo { border-color: #c8452f; color: #ffb3a6; }
-  .comum { color: #cfcabc; }
-  .incomum { color: #7fd66a; }
-  .raro { color: #7db4ff; }
+  /* raridade das peças: a cor está só aqui (nome no chão, facho, mochila e avisos) */
+  .normal { color: #f2efe6; }
+  .magico { color: #8fa8ff; }
+  .raro { color: #ffe45c; }
+  .unico { color: #ff9a3d; }
   .icone { display: block; width: 26px; height: 26px; flex: none; }
   .icone svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: #000; stroke-width: 0.6; }
   /* nomes das peças no chão: abaixo dos painéis e sem receber o mouse. Quem acha o nome sob o cursor é desenho/chao.js */
   #nomes { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   #nomes div { position: absolute; left: 0; top: 0; padding: 2px 9px; background: #0b0d10e0; border: 1px solid currentColor; font-size: 17px; line-height: 22px; white-space: nowrap; }
-  #mochila { position: fixed; top: 12px; right: 12px; width: min(390px, calc(100vw - 54px)); max-height: calc(100vh - 128px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #927a48 #0b0d10; background: #000d; border: 1px solid #927a48; padding: 10px 14px; }
+  #mochila { --lugar: 35px; position: fixed; top: 12px; right: 12px; box-sizing: border-box; width: min(calc(10 * var(--lugar) + 57px), calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #927a48 #0b0d10; background: #000d; border: 1px solid #927a48; padding: 8px 14px; }
+  @media (min-width: 1200px) and (min-height: 760px) { #mochila { --lugar: 44px; font-size: 16px; } }
   #mochila h2 { margin: 0; font-size: 18px; color: #ecdcb0; }
-  #mochila h3 { margin: 10px 0 2px; font-size: 15px; color: #ecdcb0; }
-  #mochila :is(.topo, .linha, .topo-peca) { display: flex; align-items: center; gap: 10px; }
-  #mochila .topo { justify-content: space-between; margin-bottom: 6px; }
-  #mochila .linha { min-height: 28px; padding: 4px 0; border-top: 1px solid #4a4030; }
-  #mochila :is(.linha, .topo-peca) > div { flex: 1; }
-  #mochila small { display: block; }
-  #mochila .topo-peca small { color: #b5ab94; }
-  #mochila .lugar-icone { width: 26px; height: 26px; border: 1px dashed #5a5040; }
-  #mochila .peca { padding: 8px 0; border-top: 1px solid #4a4030; }
-  #mochila p { margin: 3px 0; }
+  #mochila h3 { margin: 6px 0 4px; font-size: 1em; color: #ecdcb0; }
+  #mochila :is(.topo, .topo-peca) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #espacos { display: flex; justify-content: space-between; margin-top: 6px; text-align: center; }
+  #espacos > div { width: 20%; }
+  #espacos small { display: block; }
+  #lugares { display: grid; grid-template-columns: repeat(10, var(--lugar)); gap: 3px; }
+  #mochila .lugar-peca { position: relative; box-sizing: border-box; width: var(--lugar); height: var(--lugar); padding: 0; background: #14110c; border: 1px solid #4a4030; cursor: default; }
+  #mochila .lugar-peca.cheio { border-color: currentColor; cursor: pointer; }
+  #mochila .lugar-peca.cheio:hover { background: #3a3020; }
+  #mochila .lugar-peca.escolhida { background: #4a3d24; outline: 2px solid #fff; }
+  #mochila .lugar-peca .icone { width: 68%; height: 68%; margin: 16%; }
+  #mochila .lugar-peca.travada .icone { opacity: 0.4; }
+  #lugares small { position: absolute; right: 0; bottom: 0; padding: 0 2px; font-size: 12px; line-height: 13px; background: #000c; }
+  #lugares .nivel { color: #d8d0bc; }
+  #detalhe { min-height: 9em; margin-top: 8px; padding-top: 6px; border-top: 1px solid #4a4030; }
+  #detalhe .topo-peca { align-items: flex-start; font-weight: bold; }
+  #detalhe .topo-peca b { white-space: nowrap; }
+  #detalhe .topo-peca small { display: block; font-size: 0.9em; font-weight: normal; color: #b5ab94; }
+  #mochila p { margin: 2px 0; }
   #mochila .nota { color: #b5ab94; font-style: italic; }
-  #mochila .conta { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
-  #mochila .conta span:nth-child(even) { text-align: right; color: #b5ab94; }
-  #mochila :is(.melhor, .conta .sobe) { color: #7df08a !important; }
-  #mochila :is(.pior, .conta .desce) { color: #ff8d7a !important; }
-  #mochila .troca { color: #f0c552; }
+  #detalhe .acoes { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+  #detalhe .perigo { border-color: #c8452f; color: #ffb3a6; }
+  #detalhe .conta { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+  #detalhe .conta span:nth-child(even) { text-align: right; }
+  :is(#mochila, #achou) :is(.melhor, .sobe) { color: #7df08a; }
+  :is(#mochila, #achou) :is(.pior, .desce) { color: #ff8d7a; }
+  #mochila :is(.troca, .igual) { color: #f0c552; }
   #mochila button { white-space: nowrap; }
   #mochila button:disabled { opacity: 0.55; cursor: default; }
   #achou { position: fixed; bottom: 140px; left: 0; right: 0; text-align: center; font-size: 22px; color: #f3e7c4; text-shadow: 0 0 6px #000, 0 1px 3px #000, 0 0 12px #000; pointer-events: none; }
@@ -83,6 +97,8 @@
   .barra span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #numeros .ganho { color: #c9b3ff; font-size: 18px; }
   .barra button, #vida, #fps { white-space: nowrap; }
+  /* janela estreita: a barra de baixo aperta para todos os botões caberem */
+  @media (max-width: 1100px) { #nomes div { font-size: 14px; line-height: 17px; } .barra { gap: 6px; font-size: 13px; } .barra button { padding: 4px 6px; } #vida, #botao-caca, #raio { min-width: 0; } }
   button { font: inherit; color: #ecdcb0; background: #1d180f; border: 1px solid #927a48; padding: 4px 12px; cursor: pointer; }
   #andamento { position: fixed; top: 12px; left: 12px; text-shadow: 0 1px 3px #000; }
   #resultado { position: fixed; top: 12px; left: 12px; max-width: min(720px, 90vw); background: #000e; border: 1px solid #927a48; padding: 12px 16px; user-select: text; }
@@ -127,9 +143,9 @@
 <div id="mochila" hidden>
   <div class="topo"><h2>Mochila</h2><button id="fecha-mochila">Fechar (I)</button></div>
   <div id="espacos"></div>
-  <h3>Peças achadas</h3>
-  <p id="sem-pecas">Nenhuma ainda. Clique nas peças caídas para pegar.</p>
-  <div id="pecas"></div>
+  <h3>Na mochila <span id="usados"></span></h3>
+  <div id="lugares"></div>
+  <div id="detalhe"></div>
 </div>
 <div id="painel" hidden>
   <div class="topo"><h2>Evoluir</h2><button id="fecha-painel">Fechar (P)</button></div>

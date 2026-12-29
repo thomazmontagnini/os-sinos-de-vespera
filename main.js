@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { BOSQUE } from './regras/bosque.js';
 import { criaGrade } from './regras/grade.js';
 import { direcaoTeclas } from './regras/movimento.js';
-import { criaMundo, ordenaAndar, ordenaAtaque, ordenaPegar, desistePeca, passoMundo, beber, equipa, gastaPonto, recomeca, tira } from './regras/combate.js';
+import { criaMundo, ordenaAndar, ordenaAtaque, ordenaPegar, desistePeca, passoMundo, beber, equipa, gastaPonto, jogaFora, recomeca, tira } from './regras/combate.js';
 import { criaCaca, alternaCaca, apagaCaca, comandoJogador, mudaRaio, passoCaca, raioDe, situacao, poucaVida } from './regras/caca.js';
 import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
 import { andaVista, criaVista, dePerto, enquadra, ocupado, passoVista, poeVista, rolaVista } from './regras/zoom.js';
@@ -30,7 +30,7 @@ async function abre() {
   const grade = criaGrade(BOSQUE, CONFIG.heroi.raio, CONFIG.grade.celula);
   const guarda = criaGuarda(CONFIG.salvar.cada), salvo = guarda.le(), lido = leSalvo(CONFIG, salvo);
   if (salvo && !lido) guarda.copia('estragado');
-  else if (lido?.antigo) guarda.copia('versao1');
+  else if (lido?.antigo) guarda.copia(`versao${lido.antigo}`);
   if (lido?.descartou) guarda.copia('itens');
   const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
   const { heroi, lobos } = mundo;
@@ -70,10 +70,10 @@ async function abre() {
       grava();
     },
   });
-  const mochila = criaMochila({ mundo, cfg: CONFIG, equipa: (id) => equipa(mundo, id), tira: (espaco) => tira(mundo, espaco) });
+  const mochila = criaMochila({ mundo, cfg: CONFIG, equipa: (uid) => equipa(mundo, uid), tira: (espaco) => tira(mundo, espaco), jogaFora: (uid) => jogaFora(mundo, uid) });
   const fechaPaineis = () => { painel.fecha(); mochila.fecha(); };
   // Teste dos 50: o jogo está parado e o salvo não é tocado
-  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio, mundo.itens);
+  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio, mundo.itens, mundo.chao);
   const grava = () => { if (!teste.rodando) guarda.grava(texto()); };
   addEventListener('pagehide', grava);
   document.addEventListener('visibilitychange', () => { if (document.hidden) grava(); });
@@ -303,7 +303,7 @@ async function abre() {
       mochila.ouve();
       combate.consome();                    // antes de animar: o golpe começa no mesmo quadro
     }
-    boneco.anima(dt, heroi.estado, heroi.correndo ? CONFIG.heroi.correr : CONFIG.heroi.andar, heroi.morto && !teste.rodando);
+    boneco.anima(dt, heroi.estado, heroi.correndo ? heroi.correr : heroi.andar, heroi.morto && !teste.rodando);
     andaVista(zoom, CONFIG, dt);
     const enquadre = quadroAgora();
     vista.segue(x, z, enquadre, dt);
@@ -367,7 +367,7 @@ async function abre() {
       caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio, regresso: caca.regresso, mortes: caca.quedas.length, forte: caca.forte }, poucaVida: poucaVida(mundo),
       pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
       progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
-      itens: { achados: [...mundo.itens.achados], equipado: { ...mundo.itens.equipado } }, chao: mundo.chao.map((p) => ({ ...p })), pegar: heroi.pegar, dano: heroi.dano, ritmo: heroi.ritmo,
+      itens: { achados: [...mundo.itens.achados], equipado: { ...mundo.itens.equipado } }, chao: mundo.chao.map((p) => ({ ...p })), pegar: heroi.pegar, dano: heroi.dano, ritmo: heroi.ritmo, correr: heroi.correr, andar: heroi.andar, curaAbate: heroi.curaAbate,
       vida: heroi.vida, vidaMax: heroi.vidaMax, morto: heroi.morto, rumo: heroi.rumo, alvo: heroi.alvo?.id ?? null,
       geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures,
       lobos: lobos.map(({ id, tipo, x, z, vida, morto, alerta, manso, volta }) => ({ id, tipo, x, z, vida, morto, alerta, manso, volta })),

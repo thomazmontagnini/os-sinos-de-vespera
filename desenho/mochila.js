@@ -1,34 +1,38 @@
-// Mochila (tecla I): espaços, peças achadas, comparação e os avisos "Caiu" e "Pegou". Só mostra o que a regra diz; quem equipa e tira é o main.
-import { ESPACOS, nivelBasta, pecaDe } from '../regras/itens.js';
+// Mochila (tecla I): espaços do corpo, 30 lugares, a peça escolhida com a comparação, e os avisos "Caiu", "Pegou" e "Mochila cheia".
+// Só mostra o que a regra diz; quem equipa, tira e joga fora é o main.
+import { ESPACOS, baseDe, mochilaCheia, naMochila, nivelBasta, pecaDe, vestida } from '../regras/itens.js';
 import { comparaPeca } from '../regras/combate.js';
 
 const $ = (id) => document.getElementById(id);
-const escreve = (el, texto) => { if (el.textContent !== texto) el.textContent = texto; };
 const numero = (n, casas) => n.toFixed(casas).replace('.', ',');
 const cria = (tag, classe = '', texto = '') => Object.assign(document.createElement(tag), { className: classe, textContent: texto });
 
-const NOME = { maos: 'Mãos', peito: 'Peito', acessorio: 'Acessório' };
-const LINHAS = [['dano', 'Dano por golpe', 0], ['golpes', 'Golpes por segundo', 2], ['vida', 'Vida máxima', 0], ['dps', 'Dano por segundo', 1]];
-const SINAL = { 1: ['▲', 'sobe'], '-1': ['▼', 'desce'], 0: ['', ''] };
+const NOME = { arma: 'Arma', maos: 'Mãos', peito: 'Peito', acessorio: 'Acessório', botas: 'Botas' };
+const LINHAS = [['dano', 'Dano por golpe', 0], ['golpes', 'Golpes por segundo', 2], ['dps', 'Dano por segundo', 1], ['vida', 'Vida máxima', 0], ['cura', 'Vida por abate', 0], ['corrida', 'Corrida (metros por segundo)', 2]];
+const ATRIBUTO = { dano: 'de dano', cadencia: '% de velocidade de ataque', vida: 'de vida', curaAbate: 'de vida por abate', movimento: '% de movimento' };
+const DE_SEMPRE = 'espada e escudo de sempre';      // a arma que o Tanker já segura não é item
+const SINAL = { Melhor: '▲', Pior: '▼', Troca: '◆', Igual: '=' };
 
 // ícones provisórios, na cor da raridade (a do texto em volta)
 const FORMAS = {
+  arma: 'M20 2l-1 5-8 8-2-2 8-8zM7 12l5 5-1.500 1.500-1.800-1.800L5 20.400 3.600 19l3.700-3.700-1.800-1.800z',
   maos: 'M7 21v-6l-3-4 2-1.5 2 2V5h2v6V3h2v8V4h2v7V6h2v9l-2 6z',
   peito: 'M8 3l-5 3 2 5 2-1v11h10V10l2 1 2-5-5-3-2 3h-4z',
   acessorio: 'M9 3h6l2 3-3 3a6.5 6.5 0 1 1-4 0L7 6zm3 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  botas: 'M8 3h7v10l5 3.500V21H7v-4z',
 };
-function iconeDaPeca(cfg, id) {
-  const { espaco, raridade } = pecaDe(cfg, id), el = cria('i', `icone ${raridade}`);
+function icone(espaco) {
+  const el = cria('i', 'icone');
   el.innerHTML = `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${FORMAS[espaco]}"/></svg>`;
   return el;
 }
 
-const atributosDe = (p) => [p.dano && `+${p.dano} de dano`, p.cadencia && `+${p.cadencia}% de velocidade de ataque`, p.vida && `+${p.vida} de vida`].filter(Boolean).join(' · ');
+const frase = (nome, v) => `+${v}${ATRIBUTO[nome][0] === '%' ? '' : ' '}${ATRIBUTO[nome]}`;
+const frases = (numeros) => Object.keys(ATRIBUTO).filter((nome) => numeros[nome]).map((nome) => frase(nome, numeros[nome])).join(' · ');
 
-export function criaMochila({ mundo, cfg, equipa, tira }) {
-  const painel = $('mochila'), botao = $('botao-mochila'), lista = $('pecas'), avisos = $('achou');
-  const cartoes = new Map();
-  let vista = null, resta = [];
+export function criaMochila({ mundo, cfg, equipa, tira, jogaFora }) {
+  const painel = $('mochila'), botao = $('botao-mochila'), grade = $('lugares'), detalhe = $('detalhe'), avisos = $('achou');
+  let vista = null, resta = [], escolhida = null, perguntando = false;
 
   // nenhum botão fica com o foco: Espaço é só o golpe
   function faz(b, acao) {
@@ -37,81 +41,122 @@ export function criaMochila({ mundo, cfg, equipa, tira }) {
     b.addEventListener('click', acao);
     return b;
   }
+  const escolhe = (uid) => { escolhida = uid; perguntando = false; vista = null; };
   faz($('fecha-mochila'), () => abre(false));
 
-  const espacos = ESPACOS.map((espaco) => {
-    const el = cria('div', 'linha'), icone = cria('span', 'lugar-icone'), texto = cria('div', '', NOME[espaco]), nome = cria('small');
-    const b = faz(cria('button', '', 'Tirar'), () => tira(espaco));
-    texto.append(nome);
-    el.append(icone, texto, b);
-    $('espacos').append(el);
-    return { espaco, icone, nome, b };
-  });
+  // um lugar: serve para o corpo e para a mochila. Mostra a peça, o sinal da comparação e o nível que falta
+  function criaLugar(pai) {
+    const lugar = { uid: null };
+    lugar.el = faz(cria('button', 'lugar-peca'), () => { if (lugar.uid !== null) escolhe(lugar.uid); });
+    pai.append(lugar.el);
+    return lugar;
+  }
+  function poeNoLugar(lugar, peca, resumo = '') {
+    const { el } = lugar, b = peca && baseDe(cfg, peca.base), falta = peca && !nivelBasta(cfg, mundo.progresso.nivel, peca);
+    lugar.uid = peca?.uid ?? null;
+    el.className = `lugar-peca${peca ? ` ${peca.raridade} cheio` : ''}${lugar.uid !== null && lugar.uid === escolhida ? ' escolhida' : ''}${falta ? ' travada' : ''}`;
+    el.title = peca ? b.nome : '';
+    el.replaceChildren(...(peca ? [icone(b.espaco)] : []));
+    if (falta) el.append(cria('small', 'nivel', `nv ${b.nivel}`));
+    else if (resumo) el.append(cria('small', resumo.toLowerCase(), SINAL[resumo]));
+  }
 
-  function cartao(id) {
-    const p = pecaDe(cfg, id), el = cria('div', 'peca'), topo = cria('div', 'topo-peca'), nome = cria('div', p.raridade, p.nome);
-    nome.append(cria('small', '', `${NOME[p.espaco]} · ${p.raridade} · nível ${p.nivel}`));
-    const b = faz(cria('button'), () => equipa(id)), resumo = cria('b'), conta = cria('div', 'conta');
-    topo.append(iconeDaPeca(cfg, id), nome, resumo, b);
-    const linhas = LINHAS.map(([chave, rotulo, casas]) => {
-      const valor = cria('span');
-      conta.append(cria('span', '', rotulo), valor);
-      return { chave, casas, valor };
-    });
-    el.append(topo, cria('p', '', atributosDe(p)));
-    if (p.habilidade) el.append(cria('p', 'nota', 'O efeito de habilidade ainda não vale.'));
-    el.append(conta);
-    lista.append(el);
-    return { el, b, resumo, conta, linhas };
+  const corpo = ESPACOS.map((espaco) => {
+    const el = cria('div'), lugar = criaLugar(el);
+    el.append(cria('small', '', NOME[espaco]));
+    $('espacos').append(el);
+    return { espaco, lugar };
+  });
+  const lugares = Array.from({ length: cfg.itens.mochila }, () => criaLugar(grade));
+
+  function mostraEscolhida(resumos) {
+    const { itens } = mundo, peca = escolhida === null ? null : pecaDe(itens, escolhida);
+    detalhe.replaceChildren();
+    if (!peca) {
+      const texto = naMochila(itens).length ? 'Clique numa peça para ver, vestir ou jogar fora.' : itens.achados.length ? 'Mochila vazia.' : 'Nenhuma ainda. Clique nas peças caídas para pegar.';
+      detalhe.append(cria('p', 'nota', texto));
+      if (itens.equipado.arma === null) detalhe.append(cria('p', 'nota', `Arma: ${DE_SEMPRE}.`));
+      return;
+    }
+    const b = baseDe(cfg, peca.base), r = cfg.itens.raridades[peca.raridade], veste = vestida(itens, peca.uid), resumo = resumos.get(peca.uid);
+    const topo = cria('div', 'topo-peca'), nome = cria('div', peca.raridade, b.nome), acoes = cria('div', 'acoes');
+    nome.append(cria('small', '', `${NOME[b.espaco]} · ${r.nome} · nível ${b.nivel}`));
+    topo.append(nome, cria('b', veste ? '' : resumo.resumo.toLowerCase(), veste ? 'Vestida' : `${SINAL[resumo.resumo]} ${resumo.resumo}`));
+    detalhe.append(topo, cria('p', '', frases(b)));
+    if (Object.keys(peca.atributos).length) detalhe.append(cria('p', peca.raridade, frases(peca.atributos)));
+    if (b.habilidade) detalhe.append(cria('p', 'nota', 'O efeito de habilidade ainda não vale.'));
+    detalhe.append(acoes);
+    const botaoDe = (texto, acao, classe = '') => { const q = faz(cria('button', classe, texto), acao); acoes.append(q); return q; };
+    if (veste) {
+      const cheia = mochilaCheia(cfg, itens);
+      botaoDe(cheia ? 'Tirar: mochila cheia' : 'Tirar', () => { tira(b.espaco); }).disabled = cheia;
+      return;
+    }
+    const some = () => { jogaFora(peca.uid); escolhe(null); };
+    if (perguntando) {
+      acoes.append(cria('span', '', 'Apagar para sempre?'));
+      botaoDe('Jogar fora', some, 'perigo');
+      botaoDe('Cancelar', () => escolhe(peca.uid));
+    } else {
+      const pode = nivelBasta(cfg, mundo.progresso.nivel, peca);
+      botaoDe(pode ? 'Equipar' : `precisa nível ${b.nivel}`, () => equipa(peca.uid)).disabled = !pode;
+      botaoDe('Jogar fora', () => { if (r.confirma) { escolhe(peca.uid); perguntando = true; } else some(); });
+    }
+    const uid = itens.equipado[b.espaco], atual = uid !== null ? baseDe(cfg, pecaDe(itens, uid).base).nome : b.espaco === 'arma' && DE_SEMPRE;
+    detalhe.append(cria('p', 'nota', atual ? `No lugar de: ${atual}` : 'O espaço está vazio.'));
+    const conta = cria('div', 'conta');
+    for (const [chave, rotulo, casas] of LINHAS) {
+      const { antes, depois, muda } = resumo.linhas[chave];
+      if (muda) conta.append(cria('span', '', rotulo), cria('span', muda > 0 ? 'sobe' : 'desce', `${numero(antes, casas)} → ${numero(depois, casas)} ${muda > 0 ? '▲' : '▼'}`));
+    }
+    if (!conta.childElementCount) conta.append(cria('span', '', 'Não muda nada.'));
+    detalhe.append(conta);
   }
 
   function preenche() {
-    const { achados, equipado } = mundo.itens, { nivel } = mundo.progresso;
-    let melhor = false;
-    for (const e of espacos) {
-      const id = equipado[e.espaco];
-      e.icone.replaceChildren(...(id ? [iconeDaPeca(cfg, id)] : []));
-      e.nome.textContent = id ? pecaDe(cfg, id).nome : 'vazio';
-      e.nome.className = id ? pecaDe(cfg, id).raridade : '';
-      e.b.hidden = !id;
-    }
-    for (const [id, c] of cartoes) if (!achados.includes(id)) { c.el.remove(); cartoes.delete(id); }
-    for (const id of achados) {
-      if (!cartoes.has(id)) cartoes.set(id, cartao(id));
-      const c = cartoes.get(id), veste = Object.values(equipado).includes(id), pode = nivelBasta(cfg, nivel, id), { linhas, resumo } = comparaPeca(mundo, id);
-      melhor ||= !veste && pode && resumo === 'Melhor';
-      c.resumo.textContent = veste ? '' : resumo;
-      c.resumo.className = resumo.toLowerCase();
-      c.b.textContent = veste ? 'Equipada' : pode ? 'Equipar' : `precisa nível ${pecaDe(cfg, id).nivel}`;
-      c.b.disabled = veste || !pode;
-      c.conta.hidden = veste;
-      for (const { chave, casas, valor } of c.linhas) {
-        const { antes, depois, muda } = linhas[chave], [seta, classe] = SINAL[muda];
-        valor.textContent = muda ? `${numero(antes, casas)} → ${numero(depois, casas)} ${seta}` : `${numero(antes, casas)} (igual)`;
-        valor.className = classe;
-      }
-    }
-    $('sem-pecas').hidden = achados.length > 0;
-    botao.dataset.melhor = String(melhor);
+    const { itens, progresso } = mundo, soltas = naMochila(itens), resumos = new Map(soltas.map((p) => [p.uid, comparaPeca(mundo, p.uid)]));
+    const melhor = soltas.find((p) => resumos.get(p.uid).resumo === 'Melhor' && nivelBasta(cfg, progresso.nivel, p));
+    if (escolhida !== null && !pecaDe(itens, escolhida)) escolhe(null);
+    for (const { espaco, lugar } of corpo) poeNoLugar(lugar, itens.equipado[espaco] === null ? null : pecaDe(itens, itens.equipado[espaco]));
+    lugares.forEach((l, i) => poeNoLugar(l, soltas[i] ?? null, soltas[i] && resumos.get(soltas[i].uid).resumo));
+    $('usados').textContent = `${soltas.length}/${cfg.itens.mochila}`;
+    $('usados').className = mochilaCheia(cfg, itens) ? 'pior' : '';
+    mostraEscolhida(resumos);
+    botao.dataset.melhor = String(!!melhor);
     botao.title = melhor ? 'Há uma peça melhor que a atual' : '';
+    return melhor;
   }
 
-  function abre(sim) { painel.hidden = !sim; }
+  // ao abrir já mostra a primeira peça Melhor, se houver
+  function abre(sim) {
+    painel.hidden = !sim;
+    escolhe(null);
+    if (sim) escolhe(preenche()?.uid ?? null);
+  }
+
+  function avisa(...partes) {
+    const el = cria('div');
+    el.append(...partes);
+    avisos.append(el);
+    resta.push({ el, t: cfg.visual.avisoPeca });
+    if (resta.length > 3) resta.shift().el.remove();     // pegando várias seguidas, só os últimos
+    return el;
+  }
 
   return {
     alterna: () => abre(painel.hidden),
     fecha: () => abre(false),
     // some com os avisos (recomeçar do zero)
     limpa() { resta = []; avisos.replaceChildren(); },
-    // peças que caíram ou foram pegas neste quadro; chamar antes de o combate consumir os eventos
+    // o que caiu, foi pego ou não coube neste quadro; chamar antes de o combate consumir os eventos
     ouve() {
       for (const e of mundo.eventos) {
-        if (e.tipo !== 'caiu' && e.tipo !== 'pegou') continue;
-        const p = pecaDe(cfg, e.id), el = cria('div', '', e.tipo === 'caiu' ? 'Caiu: ' : 'Pegou: ');
-        el.append(cria('b', p.raridade, p.nome));
-        avisos.append(el);
-        resta.push({ el, t: cfg.visual.avisoPeca });
-        if (resta.length > 3) resta.shift().el.remove();     // pegando várias seguidas, só os últimos
+        if (e.tipo === 'caiu' || e.tipo === 'pegou') avisa(e.tipo === 'caiu' ? 'Caiu: ' : 'Pegou: ', cria('b', e.raridade, baseDe(cfg, e.base).nome));
+        else if (e.tipo === 'cheia') {
+          // clicando várias vezes, um aviso só
+          resta = resta.filter((a) => a.el.dataset.cheia !== 'sim' || a.el.remove());
+          avisa(cria('b', 'pior', 'Mochila cheia')).dataset.cheia = 'sim';
+        }
       }
     },
     mostra(dt, esconde) {
@@ -124,7 +169,7 @@ export function criaMochila({ mundo, cfg, equipa, tira }) {
       });
       // só refaz a tela quando algo de que ela depende mudou
       const { nivel, forca, agilidade, vitalidade } = mundo.progresso, { achados, equipado } = mundo.itens;
-      const agora = [nivel, forca, agilidade, vitalidade, ...achados, '|', ...ESPACOS.map((e) => equipado[e])].join();
+      const agora = [nivel, forca, agilidade, vitalidade, ...achados.map((p) => p.uid), '|', ...ESPACOS.map((e) => equipado[e])].join();
       if (agora !== vista) { vista = agora; preenche(); }
     },
   };

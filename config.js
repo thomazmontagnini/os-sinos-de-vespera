@@ -2,11 +2,12 @@
 // Os números de combate vêm da demo, medidos em pontos de tela: 1 m = 84 pontos (spec 02).
 // Mudados na spec 10, para cada lugar do bosque pedir um herói mais forte. Na demo eram: curaAbate 13; dano do lobo 9,
 // do morcego 5 e do broto 5 (este não mudou), sem crescer com o nível do herói (danoBicho 0).
+// Na spec 14 a vida do lobo foi de 93 para 105, por causa das peças.
 const m = (pontos) => pontos / 84;
 
 const LOBO = {
   nome: 'Lobo das fivelas', saque: { couro: 1 },
-  vida: 93, dano: 4, velocidade: m(133), percebe: m(195), morde: m(74), intervalo: 1.65, primeiro: 0.9,
+  vida: 105, dano: 4, velocidade: m(133), percebe: m(195), morde: m(74), intervalo: 1.65, primeiro: 0.9,
   volta: [6.9, 8.3], raio: 0.35,      // o mesmo raio do herói: os dois usam a mesma grade de caminho
   rota: 0.2,                          // de quanto em quanto tempo refaz o caminho
   // sem alvo (spec 06): anda até um ponto a até "raio" da origem, para um tempo sorteado e escolhe outro;
@@ -22,7 +23,7 @@ export const CONFIG = {
   heroi: {
     raio: 0.35,
     altura: 1.88,                     // do personagem em uso
-    correr: 4.0,                      // m/s
+    correr: 4.0,                      // m/s, sem peças
     andar: 1.25,
     giro: 14,                         // rapidez com que o corpo vira (só desenho)
   },
@@ -87,27 +88,48 @@ export const CONFIG = {
       ],
     },
   },
-  // peças que caem (spec 12). O catálogo é o de docs/equipamentos/v2/pecas.csv; dano, cadencia (pontos percentuais de velocidade
-  // de ataque) e vida somam no herói. habilidade: tem um efeito escrito que ainda não vale.
-  // quedas: chance por abate de cada tipo de bicho, na ordem do sorteio; primeira: garantida com a mochila e o chão vazios;
-  // pega: a esta distância (m), sem muro no meio, o herói pega a peça em que o jogador clicou (spec 13)
+  // peças que caem (specs 12 a 14). bases: nome, espaço, nível e número de docs/equipamentos/v2/pecas.csv (as Botas são novas, nome provisório).
+  // cadencia (velocidade de ataque) e movimento: pontos percentuais; curaAbate: vida por abate. habilidade: tem um efeito escrito que
+  // ainda não vale; unico: peça de nome próprio, só na raridade "unico" (nenhuma por enquanto)
   itens: {
-    catalogo: [
-      { id: 'R01-01', nome: 'Luvas de batedor', espaco: 'maos', raridade: 'comum', nivel: 1, dano: 4 },
-      { id: 'R01-04', nome: 'Colete de viagem', espaco: 'peito', raridade: 'comum', nivel: 2, vida: 25 },
-      { id: 'R01-06', nome: 'Manoplas de aço', espaco: 'maos', raridade: 'incomum', nivel: 4, dano: 7 },
-      { id: 'T01-ES1', nome: 'Gibão de escamas · Mel silvestre', espaco: 'peito', raridade: 'raro', nivel: 2, vida: 34 },
-      { id: 'R01-02', nome: 'Luvas de mensageiro', espaco: 'maos', raridade: 'incomum', nivel: 2, cadencia: 15 },
-      { id: 'J01-ES1', nome: 'Argola de amarra · Mel silvestre', espaco: 'acessorio', raridade: 'raro', nivel: 3, vida: 8, habilidade: true },
-      { id: 'J01-ES2', nome: 'Anel de bigorna · Mel silvestre', espaco: 'acessorio', raridade: 'raro', nivel: 3, dano: 1, habilidade: true },
+    bases: [
+      { id: 'R01-01', nome: 'Luvas de batedor', espaco: 'maos', nivel: 1, dano: 4 },
+      { id: 'R01-04', nome: 'Colete de viagem', espaco: 'peito', nivel: 2, vida: 25 },
+      { id: 'BOTAS-1', nome: 'Botas de viagem', espaco: 'botas', nivel: 1, movimento: 8 },
+      { id: 'R01-06', nome: 'Manoplas de aço', espaco: 'maos', nivel: 4, dano: 7 },
+      { id: 'T01-ES1', nome: 'Gibão de escamas · Mel silvestre', espaco: 'peito', nivel: 2, vida: 34 },
+      { id: 'W01-ES2', nome: 'Espada e broquel de forja · Mel silvestre', espaco: 'arma', nivel: 1, dano: 9 },
+      { id: 'R01-02', nome: 'Luvas de mensageiro', espaco: 'maos', nivel: 2, cadencia: 15 },
+      { id: 'J01-ES1', nome: 'Argola de amarra · Mel silvestre', espaco: 'acessorio', nivel: 3, vida: 8, habilidade: true },
+      { id: 'J01-ES2', nome: 'Anel de bigorna · Mel silvestre', espaco: 'acessorio', nivel: 3, dano: 1, habilidade: true },
+      { id: 'W01-ES1', nome: 'Espada e escudo de balsa · Mel silvestre', espaco: 'arma', nivel: 1, dano: 7, vida: 7 },
     ],
+    // chance: por abate, de qualquer bicho; depois sorteia a raridade e, por igual, uma base das que aquele bicho solta
+    chance: 0.015,
     quedas: {
-      broto: [['R01-01', 0.02], ['R01-04', 0.02]],
-      lobo: [['R01-06', 0.01], ['T01-ES1', 0.004]],
-      morcego: [['R01-02', 0.01], ['J01-ES1', 0.004], ['J01-ES2', 0.004]],
+      broto: ['R01-01', 'R01-04', 'BOTAS-1'],
+      lobo: ['BOTAS-1', 'R01-06', 'T01-ES1', 'W01-ES2'],
+      morcego: ['R01-02', 'J01-ES1', 'J01-ES2', 'W01-ES1'],
     },
-    primeira: 'R01-01',
-    pega: 1.0,
+    // da mais baixa para a mais alta. chance: das que caem; sorteados: quantos atributos, de tantos a tantos; confirma: pergunta antes de jogar fora
+    raridades: {
+      normal: { nome: 'normal', chance: 0.65, sorteados: [0, 0] },
+      magico: { nome: 'mágico', chance: 0.28, sorteados: [1, 2] },
+      raro: { nome: 'raro', chance: 0.07, sorteados: [3, 3], confirma: true },
+      unico: { nome: 'único', chance: 0, sorteados: [0, 0], confirma: true },
+    },
+    // atributos sorteados: o que cada espaço aceita e a faixa de cada um (inteiros, por igual)
+    porEspaco: {
+      arma: ['dano', 'cadencia', 'vida'], maos: ['dano', 'cadencia', 'vida'], peito: ['dano', 'vida', 'curaAbate'],
+      acessorio: ['dano', 'vida', 'curaAbate'], botas: ['vida', 'cadencia', 'movimento'],
+    },
+    faixas: { dano: [1, 2], cadencia: [3, 6], vida: [8, 20], curaAbate: [1, 1], movimento: [2, 7] },
+    tetoMovimento: 20,                // %, somando tudo
+    primeira: 'R01-01',               // normal, garantida com a mochila e o chão vazios
+    mochila: 30,                      // lugares, sem contar o que está vestido
+    chao: 20,                         // peças no chão, no máximo
+    pega: 1.0,                        // a esta distância (m), sem muro no meio, o herói pega a peça em que o jogador clicou (spec 13)
+    maiorUid: 1e12,                   // só para recusar salvo adulterado
   },
   salvar: { cada: 1 },                // segundos entre gravações, no máximo; ao esconder ou fechar a aba grava na hora
   folgaAlvo: 0.6,                     // clique a até esta distância do corpo do bicho, ou do bloco da peça no chão, conta como nele
