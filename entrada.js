@@ -1,10 +1,11 @@
 // Mouse e teclado. Só recolhe o que o jogador fez; quem decide é o main.
+const SKILLS = { KeyQ: 'giro', KeyF: 'abalo', KeyC: 'bastiao' };
 const ANDAR = { KeyW: 'cima', ArrowUp: 'cima', KeyS: 'baixo', ArrowDown: 'baixo', KeyA: 'esquerda', ArrowLeft: 'esquerda', KeyD: 'direita', ArrowRight: 'direita' };
 
 export function criaEntrada(tela, acoes) {
   const apertadas = new Set();
   const mouse = { x: 0, y: 0, segurando: false };
-  let espaco = false, apertou = false, bebeu = false;
+  let espaco = false, apertou = false, bebeu = false, skills = [];
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (ANDAR[e.code]) { apertadas.add(e.code); e.preventDefault(); return; }
@@ -19,14 +20,16 @@ export function criaEntrada(tela, acoes) {
     else if (e.code === 'KeyT') acoes.caca();
     else if (e.code === 'KeyP') acoes.painel();
     else if (e.code === 'KeyI') acoes.mochila();
+    else if (e.code === 'KeyK') acoes.skills();
     else if (e.code === 'KeyR') bebeu = true;
+    else if (SKILLS[e.code]) skills.push(SKILLS[e.code]);
     else if (e.code === 'Escape') acoes.cancela();
   });
   addEventListener('keyup', (e) => {
     if (e.code === 'Space') { e.preventDefault(); espaco = false; }
     apertadas.delete(e.code);
   });
-  addEventListener('blur', () => { apertadas.clear(); mouse.segurando = false; espaco = apertou = bebeu = false; });
+  addEventListener('blur', () => { apertadas.clear(); mouse.segurando = false; espaco = apertou = bebeu = false; skills = []; });
   tela.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     Object.assign(mouse, { x: e.clientX, y: e.clientY, segurando: true });
@@ -57,6 +60,12 @@ export function criaEntrada(tela, acoes) {
       const sim = bebeu;
       bebeu = false;
       return sim;
+    },
+    // as skills pedidas por Q, F e C (ou pelos ícones) que ainda não foram vistas pela regra
+    skills() {
+      const quais = skills;
+      skills = [];
+      return quais;
     },
     teclas() {
       const t = { cima: false, baixo: false, esquerda: false, direita: false };

@@ -31,6 +31,16 @@ export function seEnxergam(blocos, a, b) {
   });
 }
 
+// O mesmo, para qualquer distância: "blocosPerto" só cobre o que está em volta de um ponto
+export function naVista(mundo, a, b) {
+  const n = Math.ceil(distancia(a, b) / 1.5);
+  for (let i = 0; i <= n; i++) {
+    const t = n && i / n;
+    if (!seEnxergam(blocosPerto(mundo.grade, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t), a, b)) return false;
+  }
+  return true;
+}
+
 const finaisDe = (mundo, equipado) => atributos(mundo.cfg, mundo.progresso, somaPecas(mundo.cfg, mundo.itens, equipado));
 
 // dano, vidaMax, ritmo, intervalo, contato, curaAbate, correr e andar do herói já vêm com os pontos e as peças somados
@@ -41,6 +51,8 @@ function novoHeroi(h, mundo) {
     golpe: null, corte: 0, semBater: Infinity,     // golpe: o que começou e ainda não tocou
     // pegar: uid da peça no chão em que o jogador clicou
     troca: null,                                   // a vida antes de trocar de peça (ver refaz)
+    recarga: Object.fromEntries(Object.keys(mundo.cfg.skills.lista).map((nome) => [nome, 0])),     // skills (spec 16), em segundos
+    bastiao: 0,                                    // quanto falta do Bastião
     pocoes: h.pocoes ?? mundo.cfg.combate.pocao.quantas,     // morrer não devolve poção
   });
 }
@@ -55,7 +67,7 @@ function novoLobo(l, mundo) {
     x, z, rumo: Math.PI / 4, rota: [], correndo: true, estado: 'parado', preso: 0,
     vida, vidaMax: vida, cd: c.primeiro, alerta: false, recalcula: 0, morto: false, volta: 0,
     voltando: false, golpeado: null,              // desistiu e vai para a origem; onde apanhou além do limite
-    espera: sorteado(mundo, c.passeio.para), antes: [x, z], empacado: 0,
+    espera: sorteado(mundo, c.passeio.para), antes: [x, z], empacado: 0, atordoado: 0,
   });
 }
 
@@ -64,6 +76,7 @@ function novoLobo(l, mundo) {
 export function criaMundo({ mapa, grade, cfg, sorteio, sorteioItens = Math.random, salvo = null }) {
   const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0,
     vezesXp: 1 };                                  // só o botão de teste muda (config.js, xpTeste)
+  mundo.skills = [...salvo?.skills ?? []];         // as aprendidas, na ordem da escolha (spec 16)
   mundo.itens = salvo?.itens ? { achados: [...salvo.itens.achados], equipado: { ...salvo.itens.equipado } } : novosItens();
   // peças no chão (spec 13): o exemplar (itens.js) com x e z. O uid é de cada uma e nunca se repete, no chão ou na mochila
   const doSalvo = salvo?.chao ?? [];
@@ -125,9 +138,10 @@ export function jogaFora(mundo, uid) {
 // Como o herói fica com a peça, comparado com o que está no mesmo espaço
 export const comparaPeca = (mundo, uid) => compara(finaisDe(mundo), finaisDe(mundo, vestindo(mundo.cfg, mundo.itens.equipado, pecaDe(mundo.itens, uid))));
 
-// Recomeça do zero: progresso, peças (também as do chão), poções, herói no começo e lobos nas origens.
+// Recomeça do zero: progresso, skills, peças (também as do chão), poções, herói no começo e lobos nas origens.
 export function recomeca(mundo) {
   mundo.progresso = novoProgresso();
+  mundo.skills = [];
   mundo.itens = novosItens();
   mundo.chao = [];
   mundo.eventos.length = 0;
@@ -214,6 +228,9 @@ export function solta(mundo, sorteada, x, z) {
 export const aoAlcance = (mundo, lobo) => distancia(mundo.heroi, lobo) <= mundo.cfg.combate.heroi.alcance + EPS
   && !segura(mundo) && seEnxergam(blocosPerto(mundo.grade, mundo.heroi.x, mundo.heroi.z), mundo.heroi, lobo);
 
+// o alcance das skills, maior que o do golpe: muro e área segura valem igual
+export const alcanca = (mundo, lobo, raio) => distancia(mundo.heroi, lobo) <= raio + EPS && !segura(mundo) && naVista(mundo, mundo.heroi, lobo);
+
 // Começa um golpe: gasta o intervalo já; o dano só sai no contato. corte: 1 (diagonal) ou 2 (de volta), alternados.
 export function golpeia(mundo) {
   const h = mundo.heroi, c = mundo.cfg.combate.heroi;
@@ -241,12 +258,17 @@ function contato(mundo) {
   const fx = Math.sin(h.rumo), fz = Math.cos(h.rumo);
   for (const l of mundo.lobos) {
     if (l.morto || (l.x - h.x) * fx + (l.z - h.z) * fz < -EPS || !aoAlcance(mundo, l)) continue;
-    l.vida = Math.max(0, l.vida - h.dano);
-    provoca(mundo, l);
     feito.acertos++;
-    mundo.eventos.push({ tipo: 'dano', quem: l.id, x: l.x, z: l.z, valor: h.dano });
-    if (!l.vida) mata(mundo, l);
+    fere(mundo, l, h.dano);
   }
+}
+
+// Tira vida de um bicho, por golpe ou skill: ele revida e, sem vida, morre com tudo o que um abate dá
+export function fere(mundo, l, valor) {
+  l.vida = Math.max(0, l.vida - valor);
+  provoca(mundo, l);
+  mundo.eventos.push({ tipo: 'dano', quem: l.id, x: l.x, z: l.z, valor });
+  if (!l.vida) mata(mundo, l);
 }
 
 function mata(mundo, l) {
@@ -280,14 +302,15 @@ export function beber(mundo) {
 }
 
 function morde(mundo, l) {
-  const h = mundo.heroi, c = tipoDe(mundo, l), dano = danoDoBicho(mundo.cfg, mundo.progresso, l.tipo);
+  const h = mundo.heroi, c = tipoDe(mundo, l), cheio = danoDoBicho(mundo.cfg, mundo.progresso, l.tipo);
+  const dano = h.bastiao > EPS ? Math.ceil(cheio * mundo.cfg.skills.lista.bastiao.recebe - EPS) : cheio;
   l.cd = c.intervalo;
   h.vida = Math.max(0, h.vida - dano);
   mundo.eventos.push({ tipo: 'dano', quem: 'heroi', x: h.x, z: h.z, valor: dano });
   if (h.vida) return;
   perdeGolpe(mundo);
   h.rumo = rumoPara(h, l);            // tomba para trás, para longe de quem o derrubou
-  Object.assign(h, { morto: true, alvo: null, pegar: null, rota: [], estado: 'parado', volta: mundo.cfg.combate.heroi.volta });
+  Object.assign(h, { morto: true, bastiao: 0, alvo: null, pegar: null, rota: [], estado: 'parado', volta: mundo.cfg.combate.heroi.volta });
   mundo.eventos.push({ tipo: 'morte', quem: 'heroi' });
 }
 
@@ -427,7 +450,7 @@ function separa(mundo, dt) {
     if (!afasta(a, b, raio(a) + raio(b), 0.5)) continue;
     const [atras, frente] = distancia(a, h) > distancia(b, h) ? [a, b] : [b, a];
     const d = distancia(atras, h), c = tipoDe(mundo, atras);
-    if (h.morto || !atras.alerta || d <= c.morde) continue;
+    if (h.morto || !atras.alerta || atras.atordoado > EPS || d <= c.morde) continue;
     const eu = rumoPara(h, atras), lado = Math.sin(eu - rumoPara(h, frente)) >= 0 ? 1 : -1;
     atras.x += Math.cos(eu) * lado * c.velocidade * dt;
     atras.z -= Math.sin(eu) * lado * c.velocidade * dt;
@@ -459,8 +482,12 @@ export function passoMundo(mundo, { direcao = null, golpe = false }, dt) {
   passoHeroi(mundo, direcao, golpe, dt);
   for (const l of mundo.lobos) {
     if (h.morto) break;
-    if (!l.morto) passoLobo(mundo, l, dt);
+    if (l.morto) continue;
+    // atordoado não anda nem morde; o relógio da mordida, acima, continua
+    if (l.atordoado > EPS) { l.atordoado -= dt; l.estado = 'parado'; } else passoLobo(mundo, l, dt);
   }
   separa(mundo, dt);
+  h.bastiao = Math.max(0, h.bastiao - dt);
+  for (const nome in h.recarga) h.recarga[nome] = Math.max(0, h.recarga[nome] - dt);
   passoLugar(mundo, dt);
 }

@@ -66,6 +66,17 @@ export const CONFIG = {
   // poção e descanso na caça (spec 05). bebe e abaixo: fração da vida (bebe sozinho; sem poção, descansa);
   // cura: vida por pulso; cada: segundos entre pulsos
   descanso: { bebe: 0.3, abaixo: 0.5, cura: 6, cada: 1 },
+  // skills do Tanker (spec 16; raios e recargas da demo). niveis: em cada um, uma escolha; base: potência P = base + dano do herói;
+  // espera: segundos entre duas usadas sozinhas. parte: fração de P (dano, ou cura no Bastião); atordoa e dura: segundos;
+  // recebe: fração do dano que passa com o Bastião; sozinho: quando a caça usa (distância até o bicho, ou fração da vida)
+  skills: {
+    niveis: [2, 5, 9], base: 41, espera: 0.32,
+    lista: {
+      giro: { nome: 'Giro', tecla: 'Q', parte: 1, raio: m(219), recarga: 3.6, sozinho: m(198) },
+      abalo: { nome: 'Abalo', tecla: 'F', parte: 1.35, raio: m(280), recarga: 7, atordoa: 2, sozinho: m(280) },
+      bastiao: { nome: 'Bastião', tecla: 'C', parte: 0.6, recarga: 16, dura: 4, recebe: 0.45, sozinho: 0.6 },
+    },
+  },
   // XP, nível e moedas (spec 07). pontos: ganhos por nível; porPonto: força = dano, agilidade = velocidade de ataque,
   // vitalidade = vida; vidaLobo e danoBicho: a mais, de qualquer bicho, por nível do herói acima do 1
   progresso: {

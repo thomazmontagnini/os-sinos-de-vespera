@@ -7,6 +7,7 @@ import { direcaoTeclas } from './regras/movimento.js';
 import { criaMundo, ordenaAndar, ordenaAtaque, ordenaPegar, desistePeca, passoMundo, beber, equipa, gastaPonto, jogaFora, recomeca, tira } from './regras/combate.js';
 import { criaCaca, alternaCaca, apagaCaca, comandoJogador, mudaRaio, passoCaca, raioDe, situacao, poucaVida } from './regras/caca.js';
 import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
+import { aprende, usa } from './regras/skills.js';
 import { andaVista, criaVista, dePerto, enquadra, ocupado, passoVista, poeVista, rolaVista } from './regras/zoom.js';
 import { criaPassoFixo } from './regras/passo-fixo.js';
 import { criaCena } from './desenho/cena.js';
@@ -21,6 +22,7 @@ import { criaChao } from './desenho/chao.js';
 import { criaCirculo } from './desenho/circulo.js';
 import { criaPainel } from './desenho/painel.js';
 import { criaMochila } from './desenho/mochila.js';
+import { criaSkills } from './desenho/skills.js';
 import { criaEntrada } from './entrada.js';
 import { criaGuarda } from './guarda.js';
 
@@ -32,6 +34,7 @@ async function abre() {
   if (salvo && !lido) guarda.copia('estragado');
   else if (lido?.antigo) guarda.copia(`versao${lido.antigo}`);
   if (lido?.descartou) guarda.copia('itens');
+  if (lido?.descartouSkills) guarda.copia('skills');
   const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
   const { heroi, lobos } = mundo;
   const caca = criaCaca(lido?.raio);
@@ -71,9 +74,16 @@ async function abre() {
     },
   });
   const mochila = criaMochila({ mundo, cfg: CONFIG, equipa: (uid) => equipa(mundo, uid), tira: (espaco) => tira(mundo, espaco), jogaFora: (uid) => jogaFora(mundo, uid) });
-  const fechaPaineis = () => { painel.fecha(); mochila.fecha(); };
+  const skills = criaSkills({
+    mundo,
+    cfg: CONFIG,
+    escolhe: (nome) => aprende(mundo, nome),
+    usa: (tecla) => dispara(`Key${tecla}`),
+    ocupada: () => !$('painel').hidden || !$('mochila').hidden,
+  });
+  const fechaPaineis = () => { painel.fecha(); mochila.fecha(); skills.fecha(); };
   // Teste dos 50: o jogo está parado e o salvo não é tocado
-  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio, mundo.itens, mundo.chao);
+  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio, mundo.itens, mundo.chao, mundo.skills);
   const grava = () => { if (!teste.rodando) guarda.grava(texto()); };
   addEventListener('pagehide', grava);
   document.addEventListener('visibilitychange', () => { if (document.hidden) grava(); });
@@ -144,8 +154,9 @@ async function abre() {
     },
     caca() { if (!teste.rodando) { desistePeca(mundo); alternaCaca(caca, mundo); } },
     circulo(sentido) { if (!teste.rodando) mudaRaio(caca, mundo, sentido); },
-    painel() { if (!teste.rodando) { mochila.fecha(); painel.alterna(); } },
-    mochila() { if (!teste.rodando) { painel.fecha(); mochila.alterna(); } },
+    painel() { if (!teste.rodando) { mochila.fecha(); skills.fecha(); painel.alterna(); } },
+    mochila() { if (!teste.rodando) { painel.fecha(); skills.fecha(); mochila.alterna(); } },
+    skills() { if (!teste.rodando) { painel.fecha(); mochila.fecha(); skills.alterna(); } },
     alternaCorrida() { heroi.correndo = !heroi.correndo; },
     rola(delta) {
       if (teste.rodando) return;
@@ -188,7 +199,7 @@ async function abre() {
   $('botao-xp').addEventListener('click', (e) => { e.currentTarget.blur(); trocaXp(); });
   $('botao-teste').addEventListener('click', (e) => { e.currentTarget.blur(); dispara('KeyB'); });
   // os botões nunca ficam com o foco: Espaço é só o golpe
-  for (const [id, tecla] of [['botao-caca', 'KeyT'], ['botao-pocao', 'KeyR'], ['botao-painel', 'KeyP'], ['botao-mochila', 'KeyI'], ['botao-menor', 'Minus'], ['botao-maior', 'Equal']]) {
+  for (const [id, tecla] of [['botao-caca', 'KeyT'], ['botao-pocao', 'KeyR'], ['botao-painel', 'KeyP'], ['botao-mochila', 'KeyI'], ['botao-skills', 'KeyK'], ['botao-menor', 'Minus'], ['botao-maior', 'Equal']]) {
     $(id).addEventListener('mousedown', (e) => e.preventDefault());
     $(id).addEventListener('click', (e) => { e.currentTarget.blur(); dispara(tecla); });
   }
@@ -217,8 +228,10 @@ async function abre() {
   function regra(dt) {
     anterior.x = heroi.x; anterior.z = heroi.z;
     lobos.forEach((l, i) => { anteriores[i].x = l.x; anteriores[i].z = l.z; });
-    const golpe = entrada.golpe(), pocao = entrada.pocao();
+    const golpe = entrada.golpe(), pocao = entrada.pocao(), pedidas = entrada.skills();
     if (teste.rodando) return;
+    const jaHouve = mundo.eventos.length;
+    for (const nome of pedidas) usa(mundo, nome);      // como a poção: não é comando
     if (pocao) beber(mundo);             // não é comando: não pausa a caça nem interrompe o descanso
     const t = entrada.teclas();
     const direcao = direcaoTeclas(t.cima, t.baixo, t.esquerda, t.direita, CONFIG.camera.giro);
@@ -229,10 +242,11 @@ async function abre() {
     }
     const comando = golpe || t.cima || t.baixo || t.esquerda || t.direita || entrada.mouse.segurando;
     passoCaca(caca, mundo, comando, dt);
-    const morto = heroi.morto, jaHouve = mundo.eventos.length;
+    const morto = heroi.morto;
     passoMundo(mundo, { direcao, golpe }, dt);
-    const apanhou = mundo.eventos.slice(jaHouve).some((e) => e.tipo === 'dano' && e.quem === 'heroi');
-    passoVista(zoom, CONFIG, apanhou || ocupado(heroi, golpe || direcao), caca.ligada);
+    // bater por skill também devolve a câmera de perto
+    const agiu = mundo.eventos.slice(jaHouve).some((e) => (e.tipo === 'dano' && e.quem === 'heroi') || (e.tipo === 'skill' && e.nome !== 'bastiao'));
+    passoVista(zoom, CONFIG, agiu || ocupado(heroi, golpe || direcao), caca.ligada);
     if (morto && !heroi.morto) saltou();
   }
 
@@ -342,6 +356,7 @@ async function abre() {
     mostraPocao();
     painel.mostra(dt);
     mochila.mostra(dt, teste.rodando);
+    skills.mostra(teste.rodando);
     chao.mostra(teste.rodando, limpo);
     renderer.domElement.style.cursor = chao.nomeEm(entrada.mouse.x, entrada.mouse.y) ? 'pointer' : '';
     mostraLugar(dt);
@@ -366,6 +381,7 @@ async function abre() {
       distancia: vista.distancia, giro: vista.camera.quaternion.toArray(), teste: teste.rodando,
       chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
       caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio, regresso: caca.regresso, mortes: caca.quedas.length, forte: caca.forte }, poucaVida: poucaVida(mundo),
+      skills: { aprendidas: [...mundo.skills], recarga: { ...heroi.recarga }, bastiao: heroi.bastiao },
       pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
       progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
       itens: { achados: [...mundo.itens.achados], equipado: { ...mundo.itens.equipado } }, chao: mundo.chao.map((p) => ({ ...p })), pegar: heroi.pegar, dano: heroi.dano, ritmo: heroi.ritmo, correr: heroi.correr, andar: heroi.andar, curaAbate: heroi.curaAbate,

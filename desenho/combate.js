@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criaRastro } from './rastro.js';
+import { criaEfeitos } from './efeitos.js';
 
 // Junta caixas coloridas num corpo só. Todo bicho olha para +z.
 function corpoDeBlocos(monta) {
@@ -122,6 +123,8 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
 
   const rastro = criaRastro(cfg.golpe.rastro), { armado } = boneco, { contato } = cfg.combate.heroi;
   grupo.add(rastro.malha);
+  const efeitos = criaEfeitos({ grupo, mundo, cfg });
+  let daSkill = false;                                           // o gesto na tela é o de uma skill: o golpe normal não mexe nele
 
   let numeros = [];
   function numero(texto, classe, x, z, y) {
@@ -144,11 +147,17 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
 
   function evento(e) {
     if (e.tipo === 'golpe') {
+      daSkill = false;
       armado.bate(e.corte, e.ritmo);
+    } else if (e.tipo === 'skill') {
+      efeitos.usou(e.nome);
+      if (e.nome === 'bastiao') return;                         // só a casca e a cura
+      daSkill = true;
+      armado.bate(e.nome === 'giro' ? 1 : 2, mundo.heroi.ritmo);
     } else if (e.tipo === 'contato') {
-      armado.toca(e.acertos > 0, contato);
+      if (!daSkill) armado.toca(e.acertos > 0, contato);
     } else if (e.tipo === 'golpePerdido') {
-      armado.larga();
+      if (!daSkill) armado.larga();
     } else if (e.tipo === 'dano') {
       const quem = e.quem === 'heroi' ? heroi : lobos[e.quem];
       quem.pisca = v.piscar;
@@ -197,12 +206,14 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
         d.barra.mostra(l.vida / l.vidaMax);
       });
 
+      efeitos.desenha(dt, x, z, (i) => { const { x: px, z: pz } = lobos[i].malha.position; return [px, 1.6 + vooDe(mundo.lobos[i]), pz]; });
       const h = mundo.heroi;
       heroi.morto = h.morto ? heroi.morto + dt : 0;
       heroi.pisca = Math.max(0, heroi.pisca - dt);
       const tombo = Math.min(1, heroi.morto / v.tombo);
       boneco.objeto.visible = heroi.morto < v.someHeroi;
       boneco.objeto.rotation.x = -tombo * (Math.PI / 2);
+      if (!h.morto) boneco.objeto.rotation.y += efeitos.volta();
       boneco.objeto.position.y = tombo * 0.2;
       boneco.pisca(heroi.pisca > 0);
       heroi.barra.visible = !h.morto && !limpo;
@@ -239,6 +250,7 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
       for (const n of numeros) n.el.remove();
       numeros = [];
       rastro.limpa();
+      efeitos.limpa();
       boneco.objeto.visible = true;
       boneco.objeto.rotation.x = 0;
       boneco.objeto.position.y = 0;

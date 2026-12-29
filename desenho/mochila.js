@@ -1,4 +1,4 @@
-// Mochila (tecla I): espaços do corpo, 30 lugares, a peça escolhida com a comparação, e os avisos "Caiu", "Pegou" e "Mochila cheia".
+// Mochila (tecla I): espaços do corpo, 30 lugares, a peça escolhida com a comparação, e os avisos do meio da tela ("Caiu", "Pegou"...).
 // Só mostra o que a regra diz; quem equipa, tira e joga fora é o main.
 import { ESPACOS, baseDe, mochilaCheia, naMochila, nivelBasta, pecaDe, vestida } from '../regras/itens.js';
 import { comparaPeca } from '../regras/combate.js';
@@ -11,6 +11,7 @@ const NOME = { arma: 'Arma', maos: 'Mãos', peito: 'Peito', acessorio: 'Acessór
 const LINHAS = [['dano', 'Dano por golpe', 0], ['golpes', 'Golpes por segundo', 2], ['dps', 'Dano por segundo', 1], ['vida', 'Vida máxima', 0], ['cura', 'Vida por abate', 0], ['corrida', 'Corrida (metros por segundo)', 2]];
 const ATRIBUTO = { dano: 'de dano', cadencia: '% de velocidade de ataque', vida: 'de vida', curaAbate: 'de vida por abate', movimento: '% de movimento' };
 const DE_SEMPRE = 'espada e escudo de sempre';      // a arma que o Tanker já segura não é item
+const AVISO = { cheia: 'Mochila cheia', semAlvo: 'Nenhum inimigo ao alcance' };      // por tipo de evento; semAlvo é do Abalo
 const SINAL = { Melhor: '▲', Pior: '▼', Troca: '◆', Igual: '=' };
 
 // ícones provisórios, na cor da raridade (a do texto em volta)
@@ -152,10 +153,10 @@ export function criaMochila({ mundo, cfg, equipa, tira, jogaFora }) {
     ouve() {
       for (const e of mundo.eventos) {
         if (e.tipo === 'caiu' || e.tipo === 'pegou') avisa(e.tipo === 'caiu' ? 'Caiu: ' : 'Pegou: ', cria('b', e.raridade, baseDe(cfg, e.base).nome));
-        else if (e.tipo === 'cheia') {
+        else if (AVISO[e.tipo]) {
           // clicando várias vezes, um aviso só
-          resta = resta.filter((a) => a.el.dataset.cheia !== 'sim' || a.el.remove());
-          avisa(cria('b', 'pior', 'Mochila cheia')).dataset.cheia = 'sim';
+          resta = resta.filter((a) => a.el.dataset.aviso !== e.tipo || a.el.remove());
+          avisa(cria('b', 'pior', AVISO[e.tipo])).dataset.aviso = e.tipo;
         }
       }
     },

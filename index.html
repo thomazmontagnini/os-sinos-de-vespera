@@ -12,7 +12,7 @@
   .rodape { position: fixed; left: 0; right: 0; bottom: 0; background: #000a; }
   .barra, .progresso { display: flex; gap: 12px; align-items: center; padding: 8px 12px; }
   .progresso { padding-bottom: 0; }
-  .progresso, #painel, #mochila, #aviso { font-variant-numeric: lining-nums; }
+  .progresso, #painel, #mochila, #skills, #icones, #aviso { font-variant-numeric: lining-nums; }
   .progresso span, .progresso button { white-space: nowrap; }
   #nivel { font-weight: bold; color: #ecdcb0; min-width: 4.5em; }
   #trilho { position: relative; flex: 1; min-width: 80px; height: 18px; background: #0b0d10; border: 1px solid #927a48; }
@@ -32,7 +32,7 @@
   #sem-salvar { color: #ff8d7a; }
   #botao-painel { min-width: 9em; }
   #botao-mochila[data-melhor="true"] { color: #0f1a0c; background: #8fcf6a; border-color: #d4f5b8; font-weight: bold; }
-  #botao-painel[data-livres="true"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
+  :is(#botao-painel, #botao-skills)[data-livres="true"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
   #aviso { position: fixed; top: 16%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: bold; color: #ffe08a; text-shadow: 0 0 8px #000, 0 2px 4px #000; pointer-events: none; }
   #morte { position: fixed; top: 20%; left: 50%; transform: translateX(-50%); padding: 10px 28px 12px; background: #0b0d10d9; border: 1px solid #c8452f; text-align: center; white-space: nowrap; pointer-events: none; font-variant-numeric: lining-nums; }
   #morte b { display: block; font-size: 38px; line-height: 1.15; color: #ff9a86; }
@@ -50,6 +50,32 @@
   #painel button:disabled { opacity: 0.35; cursor: default; }
   #painel .fim { padding-top: 9px; border-top: 1px solid #4a4030; }
   #painel .perigo { border-color: #c8452f; color: #ffb3a6; }
+  #skills { position: fixed; top: 12px; right: 12px; box-sizing: border-box; width: 320px; background: #000d; border: 1px solid #927a48; padding: 10px 14px; }
+  #skills h2 { margin: 0; font-size: 18px; color: #ecdcb0; }
+  #skills p { margin: 6px 0; color: #ffe08a; }
+  #skills .topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #skills .linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #4a4030; }
+  #skills .linha > div { flex: 1; color: #d8d0bc; }
+  #skills .linha b { font-size: 16px; color: #ecdcb0; }
+  #skills small { display: block; font-size: 13px; color: #b5ab94; }
+  #skills .estado { font-style: italic; }
+  #skills .tem { color: #7df08a; font-style: normal; font-weight: bold; }
+  #skills [data-skill] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
+  /* cor de cada skill: a do efeito no chão */
+  .giro { color: #6ceeff; }
+  .abalo { color: #ffc84a; }
+  .bastiao { color: #ffa53a; }
+  #icones { position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  #icones button { position: relative; box-sizing: border-box; width: 58px; height: 58px; padding: 0; background: #14110ce6; border: 2px solid #5a5040; }
+  #icones button[data-pronta="true"] { border-color: currentColor; box-shadow: 0 0 8px -1px currentColor; }
+  #icones .icone { width: 26px; height: 26px; margin: 9px auto 0; }
+  #icones button[data-pronta="false"] :is(.icone, small) { opacity: 0.35; }
+  #icones small { display: block; font-size: 13px; line-height: 18px; color: #f3e7c4; }
+  #icones kbd { position: absolute; top: 0; left: 4px; font: bold 13px/17px Georgia, serif; color: #fff; }
+  #icones .falta { position: absolute; inset: 0; font-size: 26px; font-weight: bold; line-height: 46px; text-align: center; color: #fff; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  /* a fileira de skills empurra os avisos de baixo para cima */
+  .com-skills #sem-bichos { bottom: 154px; }
+  .com-skills #achou { bottom: 188px; }
   /* raridade das peças: a cor está só aqui (nome no chão, facho, mochila e avisos) */
   .normal { color: #f2efe6; }
   .magico { color: #8fa8ff; }
@@ -120,7 +146,7 @@
   #botao-caca[data-caca="caido"] { color: #ffb3a6; border-color: #c8452f; }
   #numeros .repouso { color: #a8e8b0; font-size: 17px; font-weight: normal; }
   /* câmera de perto: só o herói e o aviso de morte. visibility, e não display: os números continuam com tamanho para medir */
-  .perto :is(.rodape, #numeros, #nomes, #aviso, #lugar, #sem-bichos, #achou) { visibility: hidden; }
+  .perto :is(.rodape, #numeros, #nomes, #aviso, #lugar, #sem-bichos, #achou, #icones) { visibility: hidden; }
   #carregando { position: fixed; inset: 0; display: grid; place-content: center; font-size: 20px; }
 </style>
 <script type="importmap">
@@ -152,13 +178,19 @@
   <div class="linha" data-atributo="forca"><div>Força<small></small></div><b></b><button>+1</button></div>
   <div class="linha" data-atributo="agilidade"><div>Agilidade<small></small></div><b></b><button>+1</button></div>
   <div class="linha" data-atributo="vitalidade"><div>Vitalidade<small></small></div><b></b><button>+1</button></div>
-  <div class="linha"><div>Inteligência<small>Só serve para habilidades, que ainda não existem.</small></div></div>
+  <div class="linha"><div>Inteligência<small>Ainda não tem uso.</small></div></div>
   <div class="fim">
     <button id="recomecar">Recomeçar do zero</button>
-    <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos e itens? Não dá para desfazer.<br>
+    <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos, skills e itens? Não dá para desfazer.<br>
       <button id="confirma-sim" class="perigo">Apagar tudo</button> <button id="confirma-nao">Cancelar</button></div>
   </div>
 </div>
+<div id="skills" hidden>
+  <div class="topo"><h2>Skills</h2><button id="fecha-skills">Fechar (K)</button></div>
+  <p id="escolhas"></p>
+  <div id="lista-skills"></div>
+</div>
+<div id="icones" hidden></div>
 <div class="rodape">
 <div class="progresso">
   <span id="nivel"></span>
@@ -168,6 +200,7 @@
   <span id="fibra"></span>
   <span id="po"></span>
   <span id="sem-salvar" hidden>Não consigo salvar neste navegador</span>
+  <button id="botao-skills" tabindex="-1" data-livres="false">Skills (K)</button>
   <button id="botao-mochila" tabindex="-1" data-melhor="false">Mochila (I)</button>
   <button id="botao-painel" tabindex="-1" data-livres="false">Evoluir (P)</button>
 </div>

@@ -4,6 +4,7 @@ import { caminho } from './caminho.js';
 import { pontoPerto } from './grade.js';
 import { vaiPara } from './movimento.js';
 import { aoAlcance, ordenaAtaque, beber, cura } from './combate.js';
+import { usaSozinho } from './skills.js';
 
 const EPS = 1e-9;
 
@@ -15,10 +16,11 @@ const EPS = 1e-9;
 // mortes (spec 10). tempo: segundos desde que ligou; quedas: em que tempo caiu, desde que ligou; caiu: morto, esperando;
 // regresso: voltando a pé ao centro, da trilha ou de uma ordem, só se defendendo;
 // forte: a caça desligou por mortes demais, e o aviso fica até o jogador agir
+// skill: quanto falta para poder usar outra skill sozinho (spec 16)
 export const criaCaca = (raio = null) => ({
   ligada: false, pausa: 0, espera: 0, escolha: null, precisa: false, descansando: false, pulso: 0,
   raio, centro: null, voltando: false, ordem: false, vazio: false, mora: null,
-  tempo: 0, quedas: [], caiu: false, regresso: false, forte: false,
+  tempo: 0, quedas: [], caiu: false, regresso: false, forte: false, skill: 0,
 });
 
 // desliga e apaga o círculo; o tamanho continua
@@ -144,6 +146,7 @@ export function passoCaca(caca, mundo, comando, dt) {
   const h = mundo.heroi;
   if (!caca.ligada) return;
   caca.tempo += dt;
+  caca.skill = Math.max(0, caca.skill - dt);
   if (h.morto) { if (!caca.caiu) cai(caca, mundo); return; }
   if (caca.caiu) levanta(caca, mundo);
   if (!caca.ligada) return;
@@ -171,6 +174,8 @@ export function passoCaca(caca, mundo, comando, dt) {
     para(mundo);
     caca.espera = 0;
   }
+  // skills. Com a ordem do jogador acabando de terminar e ninguém clicado, ainda não: falta ver se ele parou fora do círculo
+  if (caca.skill <= EPS && (h.alvo || !caca.ordem) && usaSozinho(mundo, caca.regresso || caca.precisa)) caca.skill = mundo.cfg.skills.espera;
   // guarda o alvo até morrer; só larga se ficar sem caminho
   if (h.alvo) {
     if (h.rota.length || aoAlcance(mundo, h.alvo) || comprimento(mundo, h.alvo) < Infinity) { caca.descansando = false; return; }

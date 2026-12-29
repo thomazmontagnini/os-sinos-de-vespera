@@ -13,6 +13,9 @@ const ganhos = (cfg, p) => cfg.progresso.pontos * (p.nivel - 1);
 const gastos = (p) => ATRIBUTOS.reduce((soma, a) => soma + p[a], 0);
 export const pontosLivres = (cfg, p) => ganhos(cfg, p) - gastos(p);
 
+// Quantas skills já deu para escolher até este nível (spec 16)
+export const escolhasDoNivel = (cfg, nivel) => cfg.skills.niveis.filter((n) => n <= nivel).length;
+
 // XP para sair do nível (regra da demo, src/game.js): minutos desejados x XP por minuto, em degraus. 0 no último nível.
 export function barraDoNivel(cfg, nivel) {
   const { maximo, abate, barra: b } = cfg.progresso;
@@ -66,14 +69,21 @@ export const danoDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].dano *
 const VERSAO = 3;
 // raio: tamanho do círculo da caça (spec 09); só entra no texto depois que o jogador mexe nele.
 // É opcional e não muda a versão: os salvos de antes valem, e quem não o conhece ignora.
+// skills: nomes das aprendidas; também opcional, só entra depois da primeira escolha (spec 16).
 // itens, equipado e chao também são opcionais: entram no texto depois da primeira peça. Os números da base não são gravados.
-export function textoDoSalvo(progresso, pocoes, raio, itens, chao) {
+export function textoDoSalvo(progresso, pocoes, raio, itens, chao, skills) {
   const pecas = itens?.achados.length ? { itens: itens.achados, equipado: itens.equipado } : {};
-  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, ...pecas, chao: chao?.length ? chao : undefined });
+  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, skills: skills?.length ? skills : undefined, ...pecas, chao: chao?.length ? chao : undefined });
+}
+
+// As skills do texto que podem existir: nome conhecido, sem repetir e até as escolhas do nível. demais: true se saiu alguma.
+function leSkills(cfg, nivel, v = []) {
+  const vale = Array.isArray(v) ? [...new Set(v)].filter((nome) => typeof nome === 'string' && Object.hasOwn(cfg.skills.lista, nome)).slice(0, escolhasDoNivel(cfg, nivel)) : [];
+  return { skills: vale, demais: vale.length !== v?.length };
 }
 
 // Devolve { progresso, pocoes } (com antigo: a versão, se não é a de hoje; raio se havia um que serve; itens e chao se há peça;
-// e descartou: true se alguma peça do texto não valia), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
+// skills se há alguma; descartou e descartouSkills: true se alguma peça ou skill do texto não valia), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
 export function leSalvo(cfg, texto) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
@@ -90,8 +100,10 @@ export function leSalvo(cfg, texto) {
   for (const campo in progresso) progresso[campo] = d[campo];
   const { min, max } = cfg.circulo;      // raio estranho não derruba o progresso: vale o tamanho inicial
   const { itens, chao, descartou } = leItens(cfg, d.nivel, d);      // peça que não vale também não derruba o progresso
+  const { skills, demais } = leSkills(cfg, d.nivel, d.skills);      // nem skill que não poderia existir
   return {
     progresso, pocoes: d.pocoes, ...(antigo && { antigo }), ...(inteiro(d.raio, min, max) && { raio: d.raio }),
     ...(itens.achados.length && { itens }), ...(chao.length && { chao }), ...(descartou && { descartou }),
+    ...(skills.length && { skills }), ...(demais && { descartouSkills: true }),
   };
 }
