@@ -1,6 +1,6 @@
 // Regra do combate: vida, golpe, mordida, morte e volta. Roda no passo fixo; o desenho só lê e consome os eventos.
 import { criaHeroi, vaiPara, passo } from './movimento.js';
-import { caminho, livreMaisPerto } from './caminho.js';
+import { caminho, haCaminho, livreMaisPerto } from './caminho.js';
 import { colide } from './colisao.js';
 import { blocosPerto, criaGrade, pontoLivre, pontoPerto } from './grade.js';
 import { emSegura, passoLugar } from './lugares.js';
@@ -15,10 +15,11 @@ const rumoPara = (de, para) => Math.atan2(para.x - de.x, para.z - de.z);
 const tipoDe = (mundo, l) => mundo.cfg.combate[l.tipo];
 const segura = (mundo) => emSegura(mundo.mapa, mundo.heroi.x, mundo.heroi.z);
 
-// O trecho entre A e B passa sem cortar um bloco? (o golpe não atravessa muro)
+// O trecho entre A e B passa sem cortar um bloco? (o golpe não atravessa muro; tronco e água, os "vazados", só seguram o passo)
 export function seEnxergam(blocos, a, b) {
   const dx = b.x - a.x, dz = b.z - a.z;
   return !blocos.some((q) => {
+    if (q.vazado) return false;
     let t0 = 0, t1 = 1;
     for (const [o, d, centro, lado] of [[a.x, dx, q.x, q.larg], [a.z, dz, q.z, q.prof]]) {
       const min = centro - lado / 2, max = centro + lado / 2;
@@ -204,7 +205,7 @@ export function desistePeca(mundo) {
 
 // Onde a peça fica: no próprio ponto; se dali não dá para chegar a pé, no ponto livre mais perto; sem nenhum, no pé do herói.
 function ondeCabe(mundo, x, z) {
-  const h = mundo.heroi, g = mundo.grade, chega = pontoLivre(g, x, z) && caminho(g, [h.x, h.z], [x, z]).length > 0;
+  const h = mundo.heroi, g = mundo.grade, chega = haCaminho(g, [h.x, h.z], [x, z]);
   const [px, pz] = chega ? [x, z] : livreMaisPerto(g, h.x, h.z, x, z) ?? pontoPerto(g, h.x, h.z, mundo.cfg.folgaClique) ?? [h.x, h.z];
   return { x: px, z: pz };
 }
@@ -433,9 +434,12 @@ function persegue(mundo, l, dt) {
   }
 }
 
+// Longe do herói e sem nada para resolver, o bicho dorme: não passeia nem colide. Renascer não depende disso.
+const dorme = (mundo, l) => !l.alerta && !l.voltando && distancia(l, mundo.heroi) > mundo.cfg.combate.dorme;
+
 // Lobos não se empilham nem entram no herói; quem ficou atrás contorna para achar vaga. Ninguém vai parar na parede.
 function separa(mundo, dt) {
-  const h = mundo.heroi, raio = (l) => tipoDe(mundo, l).raio, vivos = mundo.lobos.filter((l) => !l.morto);
+  const h = mundo.heroi, raio = (l) => tipoDe(mundo, l).raio, vivos = mundo.lobos.filter((l) => !l.morto && !dorme(mundo, l));
   const afasta = (a, b, minimo, parteA) => {
     let dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
     if (d >= minimo) return false;
@@ -482,7 +486,7 @@ export function passoMundo(mundo, { direcao = null, golpe = false }, dt) {
   passoHeroi(mundo, direcao, golpe, dt);
   for (const l of mundo.lobos) {
     if (h.morto) break;
-    if (l.morto) continue;
+    if (l.morto || dorme(mundo, l)) continue;
     // atordoado não anda nem morde; o relógio da mordida, acima, continua
     if (l.atordoado > EPS) { l.atordoado -= dt; l.estado = 'parado'; } else passoLobo(mundo, l, dt);
   }

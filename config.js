@@ -53,6 +53,7 @@ export const CONFIG = {
     broto: { ...LOBO, nome: 'Broto de névoa', saque: { fibra: 1 }, vida: 54, dano: 5, velocidade: m(101), volta: [5.5, 7.6] },
     morcego: { ...LOBO, nome: 'Morcego de bronze', saque: { po: 1 }, vida: 58, dano: 9, velocidade: m(101), volta: [6.2, 9] },
     curaAbate: 4,
+    dorme: 45,                        // a mais desta distância do herói (m), o bicho quieto não passeia nem colide (spec 17)
     pocao: { quantas: 3, cura: 55 },  // poção rubra (spec 05): vale também no manual
   },
   // caça automática (spec 03). procura: sem alvo, de quanto em quanto tempo; volta: espera depois que a ordem do jogador termina (spec 15);
@@ -144,9 +145,10 @@ export const CONFIG = {
   },
   salvar: { cada: 1 },                // segundos entre gravações, no máximo; ao esconder ou fechar a aba grava na hora
   folgaAlvo: 0.6,                     // clique a até esta distância do corpo do bicho, ou do bloco da peça no chão, conta como nele
-  visual: { piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, avisoPeca: 4, voo: { morcego: 0.9 } },      // voo: só desenho; o alcance é medido no chão
-  // árvore ou muro na frente do herói. resta: quanto continua visível; folga: metros em volta dele; suave: rapidez
-  transparencia: { resta: 0.2, folga: 1.1, suave: 9 },
+  visual: { bichos: 40, piscar: 0.12, numero: 0.8, tombo: 0.35, some: 1.4, someHeroi: 2.4, piscaVida: 0.6, avisoNivel: 4, avisoLugar: 3, avisoVolta: 6, avisoPeca: 4, voo: { morcego: 0.9 } },      // bichos: só desenha os que estão a até esta distância do herói (m); voo: só desenho; o alcance é medido no chão
+  // árvore ou muro na frente do herói, e também do alvo, de quem ataca e das peças no chão a até "outros" metros dele (spec 17).
+  // resta: quanto continua visível; folga: metros em volta do herói; folgaOutros: em volta dos outros; suave: rapidez
+  transparencia: { resta: 0.2, folga: 1.1, suave: 9, outros: 12, folgaOutros: 0.5 },
   // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;
   // forma: quanto guarda o corte; folga: distância do corpo / altura; suave: rapidez com que sente a mudança de velocidade
   capa: { vento: 1, peso: 1, onda: 1, forma: 1, folga: 0.0147, suave: 8 },

@@ -1,6 +1,8 @@
 // Busca de caminho (A*) na grade. Devolve pontos [x, z] sem o ponto de partida; [] se não há como chegar.
 import { DIRECOES, pontoLivre, retaLivre, pontoPerto } from './grade.js';
 
+const LONGE = 100;                      // metros
+
 // células livres que se enxergam a partir do ponto, da mais perto para a mais longe
 function celulasVistas(g, x, z) {
   const { nx, nz, celula } = g;
@@ -46,10 +48,12 @@ function memoria(g) {
 function aEstrela(g, inicio, fim, teto) {
   const { nx } = g, { vez, vista, fechada, custo, de } = memoria(g);
   const fx = fim % nx, fz = (fim / nx) | 0;
-  const falta = (c) => {
+  const reto = (c) => {
     const a = Math.abs((c % nx) - fx), b = Math.abs(((c / nx) | 0) - fz);
     return Math.max(a, b) + 0.4142 * Math.min(a, b);
   };
+  // ida muito longa: aceita um caminho até 1% mais comprido e abre muito menos células
+  const peso = reto(inicio) * g.celula > LONGE ? 1.01 : 1, falta = (c) => reto(c) * peso;
   const monte = [[falta(inicio), inicio]];
   const poe = (item) => {
     let i = monte.push(item) - 1;
@@ -94,6 +98,16 @@ function aEstrela(g, inicio, fim, teto) {
   const celulas = [];
   for (let c = fim; c >= 0; c = de[c]) celulas.push(c);
   return celulas.reverse();
+}
+
+// Dá para ir de um ponto livre ou não a outro? O mesmo sim ou não de "caminho", sem procurar o caminho.
+export function haCaminho(g, de, para) {
+  if (!pontoLivre(g, para[0], para[1])) return false;
+  const saida = pontoLivre(g, de[0], de[1]) ? de : pontoPerto(g, de[0], de[1], 1);
+  if (!saida) return false;
+  if (retaLivre(g, saida[0], saida[1], para[0], para[1])) return true;
+  const inicio = celulasVistas(g, saida[0], saida[1])[0];
+  return inicio !== undefined && celulasVistas(g, para[0], para[1]).some((c) => g.regiao[c] === g.regiao[inicio]);
 }
 
 // limite: em metros; caminho mais comprido que isso não interessa a quem pediu, e a busca para antes

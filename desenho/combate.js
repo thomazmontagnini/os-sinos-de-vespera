@@ -187,6 +187,12 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     desenha(dt, sobra, anteriores, x, z, alerta, limpo, perto) {
       mundo.lobos.forEach((l, i) => {
         const d = lobos[i], a = anteriores[i];
+        // longe da tela: nem desenha
+        if (Math.hypot(l.x - x, l.z - z) > v.bichos) {
+          Object.assign(d, { morto: l.morto ? v.some : 0, pisca: 0, recuo: 1, rumo: l.rumo });
+          d.malha.visible = d.barra.visible = false;
+          return;
+        }
         d.morto = l.morto ? d.morto + dt : 0;
         d.pisca = Math.max(0, d.pisca - dt);
         d.recuo = Math.min(1, d.recuo + dt / 0.22);

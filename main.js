@@ -117,6 +117,10 @@ async function abre() {
     return false;
   }
 
+  // o que também não pode ficar atrás de árvore: o alvo, quem ataca e as peças no chão, perto do herói
+  const aMostra = () => [...lobos.filter((l) => !l.morto && (l.alerta || l === heroi.alvo)), ...mundo.chao]
+    .filter((o) => Math.hypot(o.x - heroi.x, o.z - heroi.z) <= CONFIG.transparencia.outros);
+
   // velocidade do herói no mundo, suavizada, para a capa
   const vel = new THREE.Vector3(), ondeEstava = new THREE.Vector3(heroi.x, 0, heroi.z);
   function vesteCapa(dt, x, z) {
@@ -325,7 +329,7 @@ async function abre() {
     pintaCeu(enquadre.perto);
     document.body.classList.toggle('perto', limpo);
     seguirLuz(vista.foco.x, vista.foco.z);
-    mapa.descobre(x, z, dt, enquadre);
+    mapa.descobre(x, z, dt, enquadre, dePerto(zoom, CONFIG) || teste.rodando ? [] : aMostra());
     apagaMarca(dt, heroi.rota.length > 0 && !heroi.alvo);
     // pouca vida: barra e texto piscam juntos
     const alerta = poucaVida(mundo) && (agora / 1000) % CONFIG.visual.piscaVida < CONFIG.visual.piscaVida / 2;
