@@ -55,11 +55,11 @@ export const CONFIG = {
     curaAbate: 4,
     pocao: { quantas: 3, cura: 55 },  // poção rubra (spec 05): vale também no manual
   },
-  // caça automática (spec 03). procura: sem alvo, de quanto em quanto tempo; volta: depois do último comando;
+  // caça automática (spec 03). procura: sem alvo, de quanto em quanto tempo; volta: espera depois que a ordem do jogador termina (spec 15);
   // poucaVida: fração da vida abaixo da qual a barra pisca
   // mortes (spec 10). espera: segundos caído até reaparecer (no manual é combate.heroi.volta);
   // limite e janela: tantas mortes em tantos segundos desligam a caça
-  caca: { procura: 0.25, volta: 3, poucaVida: 0.3, mortes: { espera: 10, limite: 3, janela: 600 } },
+  caca: { procura: 0.25, volta: 0.5, poucaVida: 0.3, mortes: { espera: 10, limite: 3, janela: 600 } },
   // círculo da caça (spec 09), em metros. raio: ao ligar pela primeira vez; toque: quanto − e + mudam;
   // folga: além da borda, larga quem saiu; chegou: a esta distância do centro ele já voltou
   circulo: { raio: 8, min: 5, max: 14, toque: 1, folga: 2, chegou: 0.5 },

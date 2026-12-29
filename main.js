@@ -248,9 +248,10 @@ async function abre() {
   }
 
   function mostraCaca() {
-    const botao = $('botao-caca'), agora = situacao(caca);
+    const botao = $('botao-caca'), qual = situacao(caca);
+    const agora = qual === 'pausada' ? 'cacando' : qual;      // a espera depois de uma ordem não aparece na tela
     const texto = agora === 'cacando' ? 'Caçando (T)' : agora === 'descansando' ? 'Descansando (T)' : agora === 'voltando' ? 'Voltando ao círculo (T)'
-      : agora === 'caido' ? 'Caído (T)' : agora === 'pausada' ? `Caça volta em ${Math.ceil(caca.pausa - 1e-9)} s (T)` : 'Caça desligada (T)';
+      : agora === 'caido' ? 'Caído (T)' : 'Caça desligada (T)';
     if (botao.textContent !== texto) botao.textContent = texto;
     if (botao.dataset.caca !== agora) botao.dataset.caca = agora;
     const mortes = caca.ligada && !teste.rodando ? caca.quedas.length : 0, conta = `Mortes: ${mortes}`;
