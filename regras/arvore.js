@@ -5,7 +5,7 @@ export const ATRIBUTOS = { F: 'forca', D: 'destreza', I: 'inteligencia' };
 export const COMECO = 'gES';
 const SUGERIDO = 'F';                    // o atributo de quem está do lado do Guerreiro
 
-// Posições e curvas do esboço aprovado. tipo: 'comeco', 'atributo', 'efeito' ou 'breve' (não se pega nem atravessa)
+// Posições e curvas do esboço aprovado. tipo: 'comeco', 'atributo', 'efeito' ou 'breve' (aparece, mas não se pega nem atravessa)
 export const PONTOS = {};
 const poe = (tipo, lista) => { for (const [id, x, y, nome] of lista) PONTOS[id] = { id, x, y, tipo, ...(nome && { nome }) }; };
 poe('comeco', [[COMECO, 2, 543, 'Guerreiro']]);
@@ -35,13 +35,6 @@ export const LIGACOES = [
   ...[1, 2].flatMap((r) => [['S', 'D', 0.15], ['S', 'E', -0.15], ['D', 'P', 0], ['E', 'B', 0], ['D', 'A', 0], ['E', 'A', 0]].map(([a, b, c]) => [`cES${r}${a}`, `cES${r}${b}`, c])),
   ['cES1A', 'cES1T', 0],
 ];
-// as que chegam nos apagados: só desenho
-export const LIGACOES_BREVE = [
-  ...[1, 2].flatMap((r) => [['D', 'X', 0.1], ['E', 'Y', -0.1], ['X', 'A', 0], ['A', 'Y', 0], ['X', 'P', 0.1], ['Y', 'B', -0.1], ['T', 'U', 0], ['P', 'U', 0.1], ['B', 'U', -0.1]]
-    .map(([a, b, c]) => [`cES${r}${a}`, `cES${r}${b}`, c])),
-  ['cES2A', 'cES2T', 0],
-];
-
 const VIZINHOS = Object.fromEntries(Object.keys(PONTOS).map((id) => [id, []]));
 for (const [a, b] of LIGACOES) { VIZINHOS[a].push(b); VIZINHOS[b].push(a); }
 export const vizinhos = (id) => VIZINHOS[id];

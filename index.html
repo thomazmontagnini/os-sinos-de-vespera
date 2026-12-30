@@ -66,19 +66,23 @@
   #fecha-arvore { position: absolute; right: 16px; top: 16px; }
   #arvore .zoom { right: 16px; bottom: 16px; display: flex; }
   #arvore .zoom button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 17px; }
-  #ficha { left: 0; top: 0; z-index: 1; width: 246px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 10px 12px 12px; font-size: 15px; }
-  #ficha.larga { width: 296px; }
-  #ficha > * + * { margin-top: 8px !important; }
-  #ficha h3 { padding-right: 32px; font-size: 19px; color: #ecdcb0; }
-  #ficha .tit { margin-top: 0 !important; padding-right: 32px; font-weight: bold; }
-  #ficha h3 { margin-top: 0 !important; }
-  #ficha .fraco { color: #a7a294; font-size: 14px; }
-  #ficha .falta { color: #ffb36b; }
-  #ficha .atributos { display: grid; gap: 5px; }
-  #ficha .atributos button { display: flex; align-items: center; gap: 10px; padding: 4px 10px; text-align: left; font-weight: bold; }
-  #ficha .atributos small { display: block; font-weight: normal; font-size: 13px; line-height: 1.2; color: #b5ab94; }
-  #ficha .atributos i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
-  #ficha [aria-pressed="true"] { background: #4a3d24; border-color: #ffd79a; }
+  #arvore .janela { left: 0; top: 0; z-index: 1; width: 246px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 10px 12px 12px; font-size: 15px; }
+  #arvore .janela.larga { width: 296px; }
+  #arvore .janela > * + * { margin-top: 8px !important; }
+  #ficha h3, #ficha .tit { padding-right: 32px; }
+  #arvore .janela h3 { font-size: 19px; color: #ecdcb0; }
+  #arvore .janela .tit { margin-top: 0 !important; font-weight: bold; }
+  #arvore .janela h3 { margin-top: 0 !important; }
+  #plaquinha { pointer-events: none; }
+  #arvore #plaquinha .atributos > * { padding: 0; }
+  #arvore .janela .fraco { color: #a7a294; font-size: 14px; }
+  #arvore .janela .ainda { padding-top: 6px; border-top: 1px solid #3b342a; color: #b5ab94; font-size: 14px; font-style: italic; }
+  #arvore .janela .falta { color: #ffb36b; }
+  #arvore .janela .atributos { display: grid; gap: 5px; }
+  #arvore .janela .atributos > * { display: flex; align-items: center; gap: 10px; padding: 4px 10px; text-align: left; font-weight: bold; }
+  #arvore .janela .atributos small { display: block; font-weight: normal; font-size: 13px; line-height: 1.2; color: #b5ab94; }
+  #arvore .janela .atributos i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+  #arvore .janela [aria-pressed="true"] { background: #4a3d24; border-color: #ffd79a; }
   #ficha .forte { width: 100%; color: #130d05; background: #c08d4c; border-color: #ffd79a; font-weight: bold; }
   #arvore #ficha .forte:hover:not(:disabled) { background: #d6a462; }
   #ficha .tira { padding: 0 2px; border: 0; background: none; color: #c9c0aa; text-align: left; text-decoration: underline; line-height: 1.2; }
@@ -235,14 +239,15 @@
       <div><dt>Dano</dt><dd data-numero="dano"></dd></div>
       <div><dt>Potência</dt><dd data-numero="potencia"></dd></div>
     </dl>
-    <p class="fim" data-numero="fim" hidden>Você pegou tudo o que está aberto. O resto ainda está na névoa; os pontos que sobram ficam guardados.</p>
+    <p class="fim" data-numero="fim" hidden>Você pegou tudo o que está aberto. O resto ainda não dá para pegar; os pontos que sobram ficam guardados.</p>
     <div class="acoes"><button id="devolver">Devolver tudo</button><button id="recomecar">Recomeçar do zero</button></div>
     <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos, skills e itens? Não dá para desfazer.
       <div class="acoes"><button id="confirma-sim" class="perigo">Apagar tudo</button><button id="confirma-nao">Cancelar</button></div></div>
   </section>
   <button id="fecha-arvore">Fechar (P)</button>
   <div class="placa zoom"><button id="arvore-mais" aria-label="Aproximar">+</button><button id="arvore-menos" aria-label="Afastar">−</button><button id="arvore-tudo">Ver tudo</button></div>
-  <aside id="ficha" class="placa" aria-live="polite" hidden></aside>
+  <aside id="ficha" class="placa janela" aria-live="polite" hidden></aside>
+  <aside id="plaquinha" class="placa janela" role="status" hidden></aside>
 </div>
 <div id="skills" hidden>
   <div class="topo"><h2>Skills</h2><button id="fecha-skills">Fechar (K)</button></div>
