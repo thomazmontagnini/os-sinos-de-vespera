@@ -11,6 +11,7 @@ export function criaEntrada(tela, acoes) {
     if (ANDAR[e.code]) { apertadas.add(e.code); e.preventDefault(); return; }
     // o preventDefault impede rolar a página e "clicar" no botão focado
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) espaco = apertou = true; return; }
+    if (e.code === 'Tab') e.preventDefault();        // não troca o foco; Alt+Tab já saiu lá em cima
     if (e.repeat) return;
     // pelo sinal, que muda de lugar entre teclados; o código cobre os botões da tela e o "=" sem Shift
     if (e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract') acoes.circulo(-1);
@@ -21,6 +22,7 @@ export function criaEntrada(tela, acoes) {
     else if (e.code === 'KeyP') acoes.painel();
     else if (e.code === 'KeyI') acoes.mochila();
     else if (e.code === 'KeyK') acoes.skills();
+    else if (e.code === 'Tab' || e.code === 'KeyM') acoes.mapa();
     else if (e.code === 'KeyR') bebeu = true;
     else if (SKILLS[e.code]) skills.push(SKILLS[e.code]);
     else if (e.code === 'Escape') acoes.cancela();

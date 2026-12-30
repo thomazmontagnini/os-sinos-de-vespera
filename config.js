@@ -149,6 +149,14 @@ export const CONFIG = {
   // árvore ou muro na frente do herói, e também do alvo, de quem ataca e das peças no chão a até "outros" metros dele (spec 17).
   // resta: quanto continua visível; folga: metros em volta do herói; folgaOutros: em volta dos outros; suave: rapidez
   transparencia: { resta: 0.2, folga: 1.1, suave: 9, outros: 12, folgaOutros: 0.5 },
+  // minimapa e mapa (spec 18); pixels valem em tela de 1080 de altura e acompanham a altura.
+  // canto: lado e o menor lado (px), metros mostrados e distância da borda (px); grande (Tab ou M): px por metro, raio mostrado em volta do herói (m)
+  // e quanto se vê do chão e dos traços; bichos: mostra os vivos a até esta distância do herói (m)
+  mapa: {
+    canto: { lado: 240, menor: 150, metros: 90, borda: 12 },
+    grande: { escala: 4, raio: 60, chao: 0.15, tracos: 0.55 },
+    bichos: 40,
+  },
   // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;
   // forma: quanto guarda o corte; folga: distância do corpo / altura; suave: rapidez com que sente a mudança de velocidade
   capa: { vento: 1, peso: 1, onda: 1, forma: 1, folga: 0.0147, suave: 8 },

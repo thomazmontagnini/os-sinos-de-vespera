@@ -20,6 +20,7 @@ import { criaCombateVisual } from './desenho/combate.js';
 import { criaAvisoMorte } from './desenho/aviso-morte.js';
 import { criaChao } from './desenho/chao.js';
 import { criaCirculo } from './desenho/circulo.js';
+import { criaMinimapa } from './desenho/minimapa.js';
 import { criaPainel } from './desenho/painel.js';
 import { criaMochila } from './desenho/mochila.js';
 import { criaSkills } from './desenho/skills.js';
@@ -80,6 +81,14 @@ async function abre() {
     escolhe: (nome) => aprende(mundo, nome),
     usa: (tecla) => dispara(`Key${tecla}`),
     ocupada: () => !$('painel').hidden || !$('mochila').hidden,
+  });
+  const minimapa = criaMinimapa({
+    mapa: BOSQUE,
+    mundo,
+    caca,
+    cfg: CONFIG,
+    raio: () => raioDe(caca, mundo),
+    painelAberto: () => ['painel', 'mochila', 'skills'].some((id) => !$(id).hidden),
   });
   const fechaPaineis = () => { painel.fecha(); mochila.fecha(); skills.fecha(); };
   // Teste dos 50: o jogo está parado e o salvo não é tocado
@@ -161,6 +170,7 @@ async function abre() {
     painel() { if (!teste.rodando) { mochila.fecha(); skills.fecha(); painel.alterna(); } },
     mochila() { if (!teste.rodando) { painel.fecha(); skills.fecha(); mochila.alterna(); } },
     skills() { if (!teste.rodando) { painel.fecha(); mochila.fecha(); skills.alterna(); } },
+    mapa() { if (!teste.rodando && !dePerto(zoom, CONFIG)) minimapa.alterna(); },
     alternaCorrida() { heroi.correndo = !heroi.correndo; },
     rola(delta) {
       if (teste.rodando) return;
@@ -187,6 +197,7 @@ async function abre() {
     },
     cancela() {
       fechaPaineis();
+      minimapa.fecha();
       $('resultado').hidden = true;
       if (teste.rodando) { teste.termina(); fimDoTeste(); }
     },
@@ -361,6 +372,11 @@ async function abre() {
     painel.mostra(dt);
     mochila.mostra(dt, teste.rodando);
     skills.mostra(teste.rodando);
+    const antesDoMapa = performance.now();
+    minimapa.mostra(dt, x, z, rumo, limpo, teste.rodando);
+    const custoDoMapa = window.jogo.custoMapa;
+    custoDoMapa.push(performance.now() - antesDoMapa);
+    if (custoDoMapa.length > 600) custoDoMapa.shift();
     chao.mostra(teste.rodando, limpo);
     renderer.domElement.style.cursor = chao.nomeEm(entrada.mouse.x, entrada.mouse.y) ? 'pointer' : '';
     mostraLugar(dt);
@@ -401,6 +417,9 @@ async function abre() {
     teste,
     // a capa: tempo de processador por quadro (ms) e posições dos nós
     custoCapa: [],
+    // o mesmo para o mapa, e qual das duas vistas está na tela
+    custoMapa: [],
+    vistaMapa: () => minimapa.vista,
     nosDaCapa: () => boneco.capa?.nos(),
     mundo,
     mapa,
