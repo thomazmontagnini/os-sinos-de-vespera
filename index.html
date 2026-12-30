@@ -128,12 +128,23 @@
   #skills-mapa .no.fora > .fundo { stroke: #5a4c39; }
   #skills-mapa .no.fora > .ico { stroke: #7d6a4e; }
   #skills-mapa .no.fora text { fill: #948d7e; }
+  /* com os ícones pintados: pego é claro, com aro e luz dourados; livre, mais escuro, com aro de bronze; em breve, cinza */
+  #skills-mapa :is(.pintura, .luz) { display: none; pointer-events: none; }
+  .com-icones #skills-mapa .pintura { display: inline; opacity: 0.55; }
+  .com-icones #skills-mapa .no[data-skill] > .ico { display: none; }
+  .com-icones #skills-mapa .tem .pintura { opacity: 1; }
+  .com-icones #skills-mapa .breve > .pintura { opacity: 0.5; }
+  #skills-mapa .breve image { filter: url(#skills-cinza); }
+  .com-icones #skills-mapa .breve.fora > .pintura { opacity: 0.3; }
+  .com-icones #skills-mapa .tem .luz { display: inline; fill: url(#skills-luz); }
   #skills-mapa .mel .fundo { fill: #0c0d0d; stroke: #6b5a40; stroke-width: 2.4; }
   #skills-mapa .mel.pode .fundo { stroke: #ffe7a0; }
-  #skills-mapa .mel.tem .fundo { fill: #ffd79a; stroke: #fff; }
+  #skills-mapa .mel.tem .fundo { fill: #ffd79a; stroke: #ffe3b0; }
+  .com-icones #skills-mapa .tem > .fundo, .com-icones #skills-mapa .mel .fundo { fill: #0b0b0b; }
+  .com-icones #skills-mapa [data-arma].tem > .fundo { fill: #c2904f; }
   #skills-mapa .no.sel > .anel { stroke: #ffd79a; }
   #skills-mapa .no.sel[data-arma] > .fundo { stroke: #ffd79a; }
-  #skills-mapa :is(.no, .mel):hover > .fundo { stroke: #fff; }
+  #skills-mapa :is(.no:hover > .fundo, .mel:hover .fundo) { stroke: #fff; }
   #skills-painel { box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 18px; overflow: auto; background: #101213; border-left: 1px solid #6b4f2c; font-size: 16px; scrollbar-width: thin; scrollbar-color: #927a48 #0b0d10; }
   #skills-painel h2 { font-size: 26px; line-height: 1.1; color: #ecdcb0; }
   #skills-painel h3 { font-size: 16px; color: #ecdcb0; }
@@ -146,9 +157,13 @@
   #skill-melhorias { display: grid; gap: 7px; }
   #skill-melhorias button { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 7px 10px; text-align: left; background: #171614; border-color: #4a4032; }
   #skill-melhorias i { box-sizing: border-box; grid-row: span 2; width: 18px; height: 18px; border: 2px solid #b98a52; border-radius: 50%; }
+  .com-icones .pintado { background-image: url(assets/icones/guerreiro.webp); background-size: 600% 600%; border-radius: 50%; }
+  .com-icones #skill-melhorias button { grid-template-columns: 42px minmax(0, 1fr); }
+  .com-icones #skill-melhorias i { width: 42px; height: 42px; background-color: #0b0b0b; background-origin: border-box; filter: brightness(0.6); }
+  .com-icones #skill-melhorias [aria-pressed="true"] i { border-color: #ffe3b0; box-shadow: 0 0 10px #ffc267; filter: none; }
   #skill-melhorias span { font-size: 14px; line-height: 1.3; color: #b5ab94; }
   #skill-melhorias [aria-pressed="true"] { background: #2a2118; border-color: #b98a52; }
-  #skill-melhorias [aria-pressed="true"] i { background: #ffd79a; }
+  #skill-melhorias [aria-pressed="true"] i { background-color: #ffd79a; }
   #skills-dica { position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; width: 270px; padding: 10px 12px; background: #101213f7; border: 1px solid #6b4f2c; box-shadow: 0 0 0 3px #0a0a0a, 0 0 0 4px #3b342a, 0 10px 30px #000; font-size: 15px; pointer-events: none; }
   #skills-dica b { font-size: 18px; color: #ecdcb0; }
   #skills-dica p { margin-top: 5px; }
@@ -170,6 +185,8 @@
   #icones button { position: relative; box-sizing: border-box; width: 58px; height: 58px; padding: 0; background: #14110ce6; border: 2px solid #5a5040; }
   #icones button[data-pronta="true"] { border-color: currentColor; box-shadow: 0 0 8px -1px currentColor; }
   #icones .icone { width: 26px; height: 26px; margin: 9px auto 0; }
+  .com-icones #icones .icone { width: 38px; height: 38px; margin-top: 0; }
+  .com-icones #icones svg { display: none; }
   #icones button[data-pronta="false"] :is(.icone, small) { opacity: 0.35; }
   #icones small { display: block; font-size: 13px; line-height: 18px; color: #f3e7c4; }
   #icones kbd { position: absolute; top: 0; left: 4px; font: bold 13px/17px Georgia, serif; color: #fff; }

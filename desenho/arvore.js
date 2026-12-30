@@ -5,6 +5,7 @@ import { ATRIBUTOS, COMECO, PONTOS, bonusDe, pego, quantos, rota, saem, somaArvo
 import { DOS_RAMOS, LIGACOES } from '../regras/arvore-pontos.js';
 import { pontosLivres } from '../regras/progresso.js';
 import { arredonda, potencia } from '../regras/efeitos.js';
+import { carregaIcones, noCanvas } from './icones.js';
 import { CLASSES, DO_NORTE, LINHAS_DO_NORTE, NORTE, RAMOS, TORRES } from './arvore-dados.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +41,11 @@ const FORMAS = {
   malho: 'M-7-8H7V-1H-7ZM0-1V10', folha: 'M0 10V-2M0-10C8-5 8 3 0 6C-8 3-8-5 0-10', cristal: 'M0-11L6-3L3 10H-3L-6-3ZM-6-3H6', onda: 'M-10-3C-6-9-3-9 0-3S6 3 10-3M-10 5C-6-1-3-1 0 5S6 11 10 5', neve: 'M0-10V10M-9-5L9 5M-9 5L9-5',
   roda: 'M0-9A9 9 0 1 1-.1-9M0-9V9M-9 0H9', casa: 'M-9 0L0-9L9 0M-6-2V9H6V-2', sino: 'M0-13C8-13 9-4 10 3L13 8H-13L-10 3C-9-4-8-13 0-13ZM-3 8A3 3 0 0 0 3 8',
 };
+// os ícones em bronze (icones.js). Do Guerreiro, um por efeito; sino é sempre sino; os outros mostram o bônus que dão agora, se for um só e tiver ícone
+const ICONE_DE = { cES1S: 'ponte', cES1A: 'escudo-varzea', cES1T: 'rebites', cES2S: 'esgrimista', cES2A: 'lamina', cES2T: 'angulo' };
+const DO_BONUS = { dano: 'dano', danoPct: 'dano', vida: 'vida', vidaPct: 'vida', ritmoPct: 'velocidade', potencia: 'potencia', potenciaPct: 'potencia', cura: 'cura' };
+const DA_LETRA = { F: 'forca', D: 'destreza', I: 'inteligencia' };
+const VISIVEL = 20;                                    // abaixo disto na tela (px de largura) o ícone vira borrão: fica o desenho simples
 const FORMA_DE = { A: 'escudo', S: 'estrela', P: 'estrela', D: 'malho', B: 'malho', E: 'folha', T: 'folha' };
 // a moldura pintada é torta: centro e escala medidos na imagem de 1254 px
 const ARO = { e: 1242 / 1254, x: 625.5, y: 613 };
@@ -60,10 +66,15 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     const g = TORRES.find((q) => id.startsWith(q[0]));
     return { fonte: `${g ? g[3] : 'Comunidade do reino'} (provisório)`, cor: g ? g[5] : '#9a8a6a' };
   }
+  function iconeDe({ id, t, tipo }) {
+    if (ICONE_DE[id] || tipo !== 'bonus') return ICONE_DE[id];
+    const da = Object.keys(bonusDe(cfg, id).da);
+    return t === 3 ? 'sino' : da.length === 1 ? DO_BONUS[da[0]] : undefined;
+  }
   // tudo o que aparece: os pontos da regra e a margem fechada, que não é ponto de ninguém
   const todos = [
     ...DO_NORTE.map(([id, x, y, tam]) => ({ id, x, y, t: tam, tipo: 'norte' })),
-    ...Object.values(PONTOS).map((p) => ({ forma: FORMA_DE[p.id.at(-1)], ...p, ...(p.tipo === 'bonus' && origem(p.id)) })),
+    ...Object.values(PONTOS).map((p) => ({ forma: FORMA_DE[p.id.at(-1)], ...p, ...(p.tipo === 'bonus' && origem(p.id)), icone: iconeDe(p) })),
   ];
   const porId = Object.fromEntries(todos.map((n) => [n.id, n])), ponta = (id) => porId[id];
   const par = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`), riscos = [...LINHAS_DO_NORTE, ...LIGACOES];
@@ -79,6 +90,7 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
   function carrega() {
     if (pediu) return;
     pediu = true;
+    carregaIcones().then(() => { sujo = true; });
     for (const nome of ['aro', 'guerreiro', ...CLASSES.map((k) => retrato(k[0])), ...TORRES.map((g) => g[0])]) {
       const i = new Image();
       i.onload = () => { img[nome] = i; sujo = true; };
@@ -128,6 +140,19 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
       c.restore();
       c.beginPath(); c.arc(n.x, n.y, 60, 0, 7);
       c.strokeStyle = minha ? '#ffd79a' : '#a2783f'; c.lineWidth = minha ? 8 : 5; c.stroke();
+      return;
+    }
+    // a bolinha de atributo livre não sugere nenhum: só a pega tem ícone. A pequena com ícone cresce um pouco
+    const nome = n.tipo === 'atributo' ? on && DA_LETRA[tem()[n.id]] : n.icone, R = n.t === 1 ? 19 : r, largo = 2 * R * cam.z;
+    const figura = nome && largo >= VISIVEL && noCanvas(nome, on, largo * D);
+    if (figura) {
+      const letra = n.tipo === 'atributo';
+      if (on) brilho(n.x, n.y, R * 0.6, R * 2.1, letra ? cor : '#ffc267', 'cc');
+      c.drawImage(figura, n.x - R, n.y - R, R * 2, R * 2);
+      c.beginPath(); c.arc(n.x, n.y, R, 0, 7);
+      c.lineWidth = n.t === 1 ? 3 : 4; c.strokeStyle = vai ? '#e6dfd0' : letra ? cor : on ? '#ffe3b0' : cor;
+      c.stroke();
+      if (n.t !== 1) { c.beginPath(); c.arc(n.x, n.y, R + 6, 0, 7); c.lineWidth = 1.6; c.strokeStyle = cor; c.stroke(); }
       return;
     }
     c.globalAlpha = n.tipo === 'norte' ? 0.45 : 1;

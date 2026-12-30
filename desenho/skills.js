@@ -4,6 +4,7 @@ import { arredonda, melhoria } from '../regras/efeitos.js';
 import { pontosDeSkill } from '../regras/progresso.js';
 import { armaDe, duraBastiao, escolhasLivres, podeMelhorar, pontosDeSkillLivres, potencia, proximaEscolha, raioDa, valorDa } from '../regras/skills.js';
 import { criaDemo } from './demo-skill.js';
+import { noSvg, pinta as poeIcone } from './icones.js';
 import { EFEITO, EM_BREVE, ESTREITO, FORMAS, ICONES, LARGO, MELHORA } from './skills-dados.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,11 +53,12 @@ export function criaSkills({ mundo, cfg, escolhe, melhora, devolve, devolveTudo,
   };
   function monta() {
     desenho = largura < 700 ? ESTREITO : LARGO;
-    const { quadro, r, r2, bolinha, volta, losango, heroi: [hx, hy, hr], letra: [grande, pequena], dupla, lugares, linhas, giros } = desenho, onde = (id) => (id === 'heroi' ? [hx, hy] : lugares[id]);
+    const { quadro, r, r2, bolinha, alvo, volta, losango, heroi: [hx, hy, hr], letra: [grande, pequena], dupla, lugares, linhas, giros } = desenho, onde = (id) => (id === 'heroi' ? [hx, hy] : lugares[id]);
     const texto = (classe, y, t = '') => `<text class="${classe}" y="${y}">${t}</text>`, alto = grande * 1.05;
     const nomeDe = (id, y) => { const t = dupla.includes(id) ? duas(breve[id].nome) : [breve[id].nome]; return t.map((l, i) => texto('nome', y + i * alto, l)).join('') + texto('sub', y + t.length * alto); };
     let h = linhas.map(([a, b, ...puxa]) => `<path class="liga" data-liga="${b}" d="M${onde(a).slice(0, 2)}${puxa.length > 2 ? 'C' : 'Q'}${puxa} ${onde(b).slice(0, 2)}"/>`).join('');
     const aro = hr * 1.178;
+    h += `<filter id="skills-cinza"><feColorMatrix type="saturate" values="0"/></filter><radialGradient id="skills-luz"><stop offset=".6" stop-color="#ffc267" stop-opacity=".75"/><stop offset="1" stop-color="#ffc267" stop-opacity="0"/></radialGradient>`;
     h += `<clipPath id="skills-recorte"><circle cx="${hx}" cy="${hy}" r="${hr}"/></clipPath><circle cx="${hx}" cy="${hy}" r="${hr}" fill="#070808"/>
       <image href="assets/arvore/guerreiro.webp" x="${hx - hr}" y="${hy - hr}" width="${hr * 2}" height="${hr * 2}" clip-path="url(#skills-recorte)"/>
       <image class="aro" href="assets/arvore/aro.webp" x="${hx - aro}" y="${hy - aro}" width="${aro * 2}" height="${aro * 2}"/>`;
@@ -64,13 +66,14 @@ export function criaSkills({ mundo, cfg, escolhe, melhora, devolve, devolveTudo,
       const [x, y, d] = lugares[arma];
       h += `<g class="no" data-arma="${arma}" transform="translate(${x} ${y})"><path class="fundo" d="M0-${losango}L${losango} 0 0 ${losango}-${losango} 0z"/><path class="ico" transform="scale(${losango / 62})" d="${FORMAS[arma]}"/>${texto('nome', d)}${texto('sub', d + alto)}</g>`;
     }
-    const bola = (id, raio) => `<circle class="anel" r="${raio + 6}"/><circle class="fundo" r="${raio}"/><path class="ico" transform="scale(${raio / 20}) translate(-12 -12)" d="${FORMAS[id]}"/>`;
+    const luz = (raio) => `<circle class="luz" r="${raio * 1.5}"/>`;
+    const bola = (id, raio) => `${luz(raio)}<circle class="anel" r="${raio + 6}"/><circle class="fundo" r="${raio}"/>${noSvg(id, raio - 1)}<path class="ico" transform="scale(${raio / 20}) translate(-12 -12)" d="${FORMAS[id]}"/>`;
     for (const id in breve) { const [x, y, d] = lugares[id]; h += `<g class="no breve" data-skill="${id}" transform="translate(${x} ${y})">${bola(id, r2)}${nomeDe(id, d)}</g>`; }
     for (const nome in lista) {
       const [x, y, d] = lugares[nome];
       const voltas = delas(nome).map((id, i) => {
         const a = (giros[nome][i] * Math.PI) / 180, bx = (Math.cos(a) * volta).toFixed(1), by = (Math.sin(a) * volta).toFixed(1);
-        return `<g class="mel" data-mel="${id}"><path class="liga" d="M0 0L${bx} ${by}"/><circle class="alvo" cx="${bx}" cy="${by}" r="${bolinha * 1.6}"/><circle class="fundo" cx="${bx}" cy="${by}" r="${bolinha}"/></g>`;
+        return `<g class="mel" data-mel="${id}"><path class="liga" d="M0 0L${bx} ${by}"/><g transform="translate(${bx} ${by})">${luz(bolinha)}<circle class="alvo" r="${alvo}"/><circle class="fundo" r="${bolinha}"/>${noSvg(id, bolinha - 1)}</g></g>`;
       }).join('');
       h += `<g transform="translate(${x} ${y})">${voltas}<g class="no" data-skill="${nome}">${bola(nome, r)}${texto('nome', d, lista[nome].nome)}${texto('sub', d + alto)}</g></g>`;
     }
@@ -115,7 +118,7 @@ export function criaSkills({ mundo, cfg, escolhe, melhora, devolve, devolveTudo,
       el.dataset.melhoria = id;
       el.setAttribute('aria-pressed', tem(id));
       el.disabled = !!motivo;
-      el.append(cria('i'), cria('b', '', melhorias[id].nome), cria('span', '', efeitoDaMelhoria(id)));
+      el.append(poeIcone(cria('i'), id), cria('b', '', melhorias[id].nome), cria('span', '', efeitoDaMelhoria(id)));
       return el;
     }));
     escreve($('skill-falta'), s && meu && delas(sel).some((id) => !tem(id) && falta(id)) ? falta(delas(sel).find((id) => !tem(id))) : '');
@@ -195,7 +198,7 @@ export function criaSkills({ mundo, cfg, escolhe, melhora, devolve, devolveTudo,
 
   // --- os ícones de baixo
   function simbolo(nome) {
-    const el = cria('i', 'icone');
+    const el = poeIcone(cria('i', 'icone'), nome);
     el.innerHTML = `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${ICONES[nome]}"/></svg>`;
     return el;
   }

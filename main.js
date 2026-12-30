@@ -19,6 +19,7 @@ import { carregaArmas } from './desenho/armado.js';
 import { criaTeste } from './desenho/teste50.js';
 import { criaCombateVisual } from './desenho/combate.js';
 import { criaArvore } from './desenho/arvore.js';
+import { carregaIcones } from './desenho/icones.js';
 import { criaAvisoMorte } from './desenho/aviso-morte.js';
 import { criaChao } from './desenho/chao.js';
 import { criaCirculo } from './desenho/circulo.js';
@@ -459,6 +460,7 @@ async function abre() {
   window.jogo.pronto = performance.now();
   console.log(`Aberto em ${(window.jogo.pronto / 1000).toFixed(2)} s`);
   $('carregando').hidden = true;
+  carregaIcones();                          // depois de abrir: não atrasa o começo
   requestAnimationFrame(quadro);
 }
 
