@@ -46,11 +46,11 @@ export function naVista(mundo, a, b) {
 
 const finaisDe = (mundo, equipado) => atributos(mundo.cfg, mundo.progresso, somaPecas(mundo.cfg, mundo.itens, equipado));
 
-// dano, vidaMax, ritmo, poder, intervalo, contato, curaAbate, correr e andar do herói já vêm com o nível, a árvore e as peças somados
+// dano, vidaMax, ritmo, poder, poderPct, cura, moedasPct, intervalo, contato, curaAbate, correr e andar do herói já vêm com o nível, a árvore e as peças somados
 function novoHeroi(h, mundo) {
   const finais = finaisDe(mundo);
   return Object.assign(h, criaHeroi(mundo.mapa.inicio.x, mundo.mapa.inicio.z), finais, {
-    correndo: h.correndo ?? true, vida: finais.vidaMax, cd: 0, alvo: null, pegar: null, recalcula: 0, morto: false, volta: 0,
+    correndo: h.correndo ?? true, vida: finais.vidaMax, cd: 0, alvo: null, pegar: null, recalcula: 0, morto: false, volta: 0, pulso: 0,
     golpe: null, corte: 0, semBater: Infinity,     // golpe: o que começou e ainda não tocou
     // pegar: uid da peça no chão em que o jogador clicou
     troca: null,                                   // a vida antes de trocar de peça (ver refaz)
@@ -79,7 +79,7 @@ function novoLobo(l, mundo) {
 // sorteio: função que devolve de 0 a 1 (Math.random no jogo, fixa no teste); salvo: o que leSalvo devolveu, já conferido
 // sorteioItens: o das peças que caem. É separado para uma peça nunca mudar o que os bichos fazem na mesma semente
 export function criaMundo({ mapa, grade, cfg, sorteio, sorteioItens = Math.random, salvo = null }) {
-  const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0,
+  const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0, troco: 0,
     vezesXp: 1 };                                  // só o botão de teste muda (config.js, xpTeste)
   mundo.skills = [...salvo?.skills ?? []];         // as aprendidas, na ordem da escolha (spec 16)
   mundo.itens = salvo?.itens ? { achados: [...salvo.itens.achados], equipado: { ...salvo.itens.equipado } } : novosItens();
@@ -286,8 +286,11 @@ function mata(mundo, l) {
   mundo.eventos.push({ tipo: 'morte', quem: l.id });
   if (h.alvo === l) { h.alvo = null; h.rota = []; }
   const { abate } = mundo.cfg.progresso, xp = noMaximo(mundo.cfg, mundo.progresso) ? 0 : abate.xp * mundo.vezesXp;
-  if (ganhaAbate(mundo.cfg, mundo.progresso, c.saque, mundo.vezesXp)) refaz(mundo, mundo.itens.equipado);      // o nível já dá dano e vida
-  mundo.eventos.push({ tipo: 'ganho', x: l.x, z: l.z, ...abate, xp });
+  // a parte da moeda que não completou uma inteira fica para o próximo abate
+  const inteiras = Math.floor((mundo.troco += abate.moedas * h.moedasPct) + EPS);
+  mundo.troco -= inteiras;
+  if (ganhaAbate(mundo.cfg, mundo.progresso, c.saque, mundo.vezesXp, inteiras)) refaz(mundo, mundo.itens.equipado);      // o nível já dá dano e vida
+  mundo.eventos.push({ tipo: 'ganho', x: l.x, z: l.z, moedas: abate.moedas + inteiras, xp });
   const peca = achaPeca(mundo.cfg, !mundo.itens.achados.length && !mundo.chao.length, l.tipo, mundo.sorteioItens);
   if (peca) solta(mundo, peca, l.x, l.z);
   cura(mundo, h.curaAbate);
@@ -522,6 +525,7 @@ export function passoMundo(mundo, { direcao = null, golpe = false }, dt) {
   separa(mundo, dt);
   h.bastiao = Math.max(0, h.bastiao - dt);
   passoEfeitos(h, dt);
+  if (!h.morto && h.cura && (h.pulso += dt) >= 1 - EPS) { h.pulso = 0; cura(mundo, h.cura, true); }      // da árvore: vida por segundo
   for (const nome in h.recarga) h.recarga[nome] = Math.max(0, h.recarga[nome] - dt);
   passoLugar(mundo, dt);
 }

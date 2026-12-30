@@ -1,10 +1,11 @@
 // A árvore na tela (spec 19, tecla P): a árvore inteira, que se arrasta e aproxima, a janelinha ao lado do ponto,
 // a plaquinha que só mostra o que ele dá (mouse em cima ou setas) e o resumo do herói.
 // Só mostra o que a regra diz; quem pega, troca, tira e recomeça é o main. Geometria e desenho do esboço aprovado por Thomaz.
-import { ABERTOS, ATRIBUTOS, COMECO, LIGACOES, PONTOS, pego, quantos, rota, saem, somaArvore } from '../regras/arvore.js';
+import { ATRIBUTOS, COMECO, PONTOS, bonusDe, pego, quantos, rota, saem, somaArvore, vizinhos } from '../regras/arvore.js';
+import { DOS_RAMOS, LIGACOES } from '../regras/arvore-pontos.js';
 import { pontosLivres } from '../regras/progresso.js';
 import { arredonda, potencia } from '../regras/efeitos.js';
-import { CLASSES, DOS_RAMOS, DO_NORTE, ESTRADA, LINHAS, NORTE, PROVISORIOS, RAMOS, TORRES } from './arvore-dados.js';
+import { CLASSES, DO_NORTE, LINHAS_DO_NORTE, NORTE, RAMOS, TORRES } from './arvore-dados.js';
 
 const $ = (id) => document.getElementById(id);
 const escreve = (el, texto) => { if (el.textContent !== texto) el.textContent = texto; };
@@ -37,15 +38,15 @@ const EFEITO = {
 // sem isto o efeito fica guardado: uma skill, ou outro ponto
 const PRECISA = { cES1D: 'abalo', cES1E: 'bastiao', cES1P: 'giro', cES1B: 'giro', cES2D: 'abalo', cES2E: 'bastiao', cES2P: 'giro', cES2B: 'giro', cES1A: 'cES1P', cES2A: 'cES2S' };
 
-// por que uma passiva do Guerreiro está com cadeado
-const PORQUE = { cES2T: 'Este efeito depende da esquiva, que ainda não existe no jogo.' };
+// o que um bônus provisório dá, por escrito. da: o de bonusDe (regras/arvore.js)
+const BONUS = { danoPct: 'de dano', vidaPct: 'de vida', ritmoPct: 'de velocidade de ataque', potenciaPct: 'de potência das skills' };
+export const escrito = (da) => Object.entries(da).map(([k, v]) => `+${pct(v)} ${BONUS[k]}`).join(' e ');
 
 const RAIO = { 1: 15, 2: 30, 3: 50, 4: 66 };
-const tamanhoDe = (p) => (p.tipo === 'comeco' ? 4 : p.tipo === 'atributo' ? 1 : 2);
 const FORMAS = {
   escudo: 'M0-9L8-6V1C8 6 4 9 0 11C-4 9-8 6-8 1V-6Z', espada: 'M-8 9L-4 5M-7 3L-2 8M-4 5L8-9M8-9L8-4L-2 6', estrela: 'M0-10L2-2L10 0L2 2L0 10L-2 2L-10 0L-2-2Z',
   malho: 'M-7-8H7V-1H-7ZM0-1V10', folha: 'M0 10V-2M0-10C8-5 8 3 0 6C-8 3-8-5 0-10', cristal: 'M0-11L6-3L3 10H-3L-6-3ZM-6-3H6', onda: 'M-10-3C-6-9-3-9 0-3S6 3 10-3M-10 5C-6-1-3-1 0 5S6 11 10 5', neve: 'M0-10V10M-9-5L9 5M-9 5L9-5',
-  roda: 'M0-9A9 9 0 1 1-.1-9M0-9V9M-9 0H9', cadeado: 'M-7-1H7V9H-7ZM-4.5-1V-5A4.5 4.5 0 0 1 4.5-5V-1M0 3V6', casa: 'M-9 0L0-9L9 0M-6-2V9H6V-2', sino: 'M0-13C8-13 9-4 10 3L13 8H-13L-10 3C-9-4-8-13 0-13ZM-3 8A3 3 0 0 0 3 8',
+  roda: 'M0-9A9 9 0 1 1-.1-9M0-9V9M-9 0H9', casa: 'M-9 0L0-9L9 0M-6-2V9H6V-2', sino: 'M0-13C8-13 9-4 10 3L13 8H-13L-10 3C-9-4-8-13 0-13ZM-3 8A3 3 0 0 0 3 8',
 };
 const FORMA_DE = { A: 'escudo', S: 'estrela', P: 'estrela', D: 'malho', B: 'malho', E: 'folha', T: 'folha' };
 // a moldura pintada é torta: centro e escala medidos na imagem de 1254 px
@@ -60,23 +61,21 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
   const caixa = $('arvore'), tela = $('arvore-mapa'), ficha = $('ficha'), plaquinha = $('plaquinha'), resumo = $('resumo'), c = tela.getContext('2d');
   const { heroi } = mundo, calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const icones = Object.fromEntries(Object.entries(FORMAS).map(([nome, d]) => [nome, new Path2D(d)]));
-  // sePega: um dos 25. Os outros só mostram o que são: 'ponto' (com efeito), 'bolinha' (atributo), 'classe' e 'norte'
-  const nos = Object.values(PONTOS).filter((p) => p.tipo !== 'breve').map((p) => ({ ...p, t: tamanhoDe(p), forma: FORMA_DE[p.id.at(-1)] }));
-  const ponto = (de) => ([id, x, y, tam, forma, nome, ef]) => ({ id, x, y, t: tam, forma, nome, ef, tipo: 'ponto', ...de(id, tam) });
-  const doRamo = (id) => RAMOS.find((r) => id.startsWith(r[0])), daClasse = (id) => CLASSES.find((k) => k[0] === id);
-  const adiante = [
-    // fechado: no caminho do próprio Guerreiro, mas depende de algo que o jogo ainda não tem
-    ...DOS_RAMOS.map(ponto((id) => ({ fechado: PONTOS[id]?.tipo === 'breve', fonte: `${daClasse(doRamo(id)[1])[3]}, ${doRamo(id)[2]}`, cor: daClasse(doRamo(id)[1])[4] }))),
-    ...PROVISORIOS.map(ponto((id) => { const g = TORRES.find((q) => id.startsWith(q[0])); return { fonte: `${g ? g[3] : 'Comunidade do reino'} (provisório)`, cor: g ? g[5] : '#9a8a6a' }; })),
-    ...ESTRADA.map(([id, x, y]) => ({ id, x, y, t: 1, tipo: 'bolinha', cor: '#8a7048' })),
-    ...CLASSES.filter((k) => k[0] !== COMECO).map(([id, x, y, nome]) => ({ id, x, y, t: 4, tipo: 'classe', nome })),
+  const doRamo = (id) => RAMOS.find((r) => id.startsWith(r[0])), daClasse = (id) => CLASSES.find((k) => k[0] === id), dosRamos = new Set(DOS_RAMOS.map((p) => p[0]));
+  // de onde é um ponto de bônus, e a cor dele
+  function origem(id) {
+    if (dosRamos.has(id)) { const r = doRamo(id), k = daClasse(r[1]); return { fonte: `${k[3]}, ${r[2]}`, cor: k[4] }; }
+    const g = TORRES.find((q) => id.startsWith(q[0]));
+    return { fonte: `${g ? g[3] : 'Comunidade do reino'} (provisório)`, cor: g ? g[5] : '#9a8a6a' };
+  }
+  // tudo o que aparece: os pontos da regra e a margem fechada, que não é ponto de ninguém
+  const todos = [
     ...DO_NORTE.map(([id, x, y, tam]) => ({ id, x, y, t: tam, tipo: 'norte' })),
+    ...Object.values(PONTOS).map((p) => ({ forma: FORMA_DE[p.id.at(-1)], ...p, ...(p.tipo === 'bonus' && origem(p.id)) })),
   ];
-  const todos = [...adiante, ...nos], porId = Object.fromEntries(todos.map((n) => [n.id, n])), ponta = (id) => porId[id];
-  // valem: as linhas por onde se pega hoje. viz: por onde se anda na árvore inteira, só para dizer a distância
-  const par = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`), valem = new Set(LIGACOES.map(([a, b]) => par(a, b)));
-  const riscos = [...LINHAS.filter(([a, b]) => !valem.has(par(a, b))), ...LIGACOES], viz = Object.fromEntries(todos.map((n) => [n.id, []]));
-  for (const [a, b] of riscos) { viz[a].push(b); viz[b].push(a); }
+  const porId = Object.fromEntries(todos.map((n) => [n.id, n])), ponta = (id) => porId[id];
+  const par = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`), riscos = [...LINHAS_DO_NORTE, ...LIGACOES];
+  const sePega = (n) => ['atributo', 'efeito', 'bonus'].includes(n.tipo);
 
   let W = 0, H = 0, D = 1, cam = { x: 0, y: 0, z: 0.4 }, voo = null, sujo = true, vista = '';
   // olho: o ponto da janelinha; sobre: o da plaquinha, do mouse ou das setas (teclado); caminho: o que um deles custaria
@@ -141,38 +140,37 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     }
     c.globalAlpha = n.tipo === 'norte' ? 0.45 : 1;
     if (on) brilho(n.x, n.y, r * 0.6, r * 2.3, cor, 'cc');
-    const borda = n.fechado && !vai ? '#5b4c35' : on ? '#ffe3b0' : vai ? '#e6dfd0' : n.t === 1 ? '#8a7048' : '#94703f';
-    if (n.t === 3 && !n.fechado) {
+    const borda = on ? '#ffe3b0' : vai ? '#e6dfd0' : n.t === 1 ? '#8a7048' : '#94703f';
+    if (n.t === 3) {
       c.save();
       c.translate(n.x, n.y); c.scale(3.5, 3.5);
-      c.fillStyle = '#0a0b0be0'; c.strokeStyle = vai ? borda : '#a2783f'; c.lineWidth = 1.1;
+      c.fillStyle = on ? cor : '#0a0b0be0'; c.strokeStyle = on || vai ? borda : '#a2783f'; c.lineWidth = on ? 1.6 : 1.1;
       c.fill(icones.sino); c.stroke(icones.sino);
       c.restore();
       return;
     }
-    c.beginPath(); c.arc(n.x, n.y, n.fechado ? RAIO[2] : r, 0, 7);
+    c.beginPath(); c.arc(n.x, n.y, r, 0, 7);
     if (abre) {
       const g = c.createRadialGradient(n.x - r * 0.3, n.y - r * 0.4, r * 0.1, n.x, n.y, r);
       g.addColorStop(0, on ? '#fff3da' : '#3a342a'); g.addColorStop(on ? 0.45 : 0.7, on ? cor : '#121110'); g.addColorStop(1, on ? cor : '#0a0a0a');
       c.fillStyle = g;
-    } else c.fillStyle = '#0a0b0be0';                    // o que ainda não se pega é vazado: contorno só, sem miolo nem segundo aro
+    } else c.fillStyle = '#0a0b0be0';                    // a margem fechada é vazada: contorno só
     c.fill();
     c.lineWidth = n.t === 2 ? (abre ? 5 : 3.5) : 3.5;
     c.strokeStyle = borda;
     c.stroke();
-    const desenho = n.fechado ? 'cadeado' : n.forma;
     if (n.t !== 1) {
       if (abre) { c.beginPath(); c.arc(n.x, n.y, r + 6, 0, 7); c.lineWidth = 1.6; c.stroke(); }
-      if (icones[desenho]) {
+      if (icones[n.forma]) {
         c.save();
         c.translate(n.x, n.y); c.scale(1.55, 1.55);
-        c.lineWidth = 1.5; c.lineJoin = 'round'; c.strokeStyle = on ? '#1a1006' : n.fechado ? '#8a7a5c' : cor;
-        c.stroke(icones[desenho]);
+        c.lineWidth = 1.5; c.lineJoin = 'round'; c.strokeStyle = on ? '#1a1006' : cor;
+        c.stroke(icones[n.forma]);
         c.restore();
       }
-    } else if (!on && abre) {              // vazio: só o aro e um miolo sem cor, porque o atributo ainda não foi escolhido
+    } else if (!on && abre) {              // vazio: só o aro e um miolo; o de atributo, sem cor, porque ainda não foi escolhido
       c.beginPath(); c.arc(n.x, n.y, r * 0.38, 0, 7);
-      c.fillStyle = '#8a7048'; c.fill();
+      c.fillStyle = n.tipo === 'bonus' ? cor : '#8a7048'; c.fill();
     }
     c.globalAlpha = 1;
   }
@@ -202,7 +200,7 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
   // onde estão os pontos e as linhas na tela, para os nomes não caírem em cima
   function obstaculos() {
     const { z } = cam;
-    bolas = todos.filter((n) => naVista(n)).map((n) => { const [x, y] = naTela(n.x, n.y), r = (n.t === 2 || n.fechado ? 37 : RAIO[n.t]) * z; return [x - r, y - r, x + r, y + r]; });
+    bolas = todos.filter((n) => naVista(n)).map((n) => { const [x, y] = naTela(n.x, n.y), r = (n.t === 2 ? 37 : RAIO[n.t]) * z; return [x - r, y - r, x + r, y + r]; });
     fios = [];
     for (const [a, b, curva = 0] of riscos) {
       const p = porId[a], q = porId[b];
@@ -257,14 +255,14 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     if (z <= 0.72) return;
     const px = Math.min(18, 12 + z * 3), perto = (n) => Math.hypot(n.x - cam.x, n.y - cam.y);
     const grandes = todos.filter((n) => n.nome && (n.t === 2 || n.t === 3) && naVista(n)), deRamo = (n) => /^c.*S$/.test(n.id);      // o primeiro do ramo tem o nome dele
-    for (const n of grandes.sort((a, b) => sePega(b) - sePega(a) || perto(a) - perto(b))) {
+    for (const n of grandes.sort((a, b) => (b.tipo === 'efeito') - (a.tipo === 'efeito') || perto(a) - perto(b))) {
       if (deRamo(n)) continue;
-      const [x, y] = naTela(n.x, n.y), d = (n.t === 3 && !n.fechado ? 52 : 42) * z, cor = on(n.id) ? '#ffe3b0' : n.fechado ? '#968b75' : '#d5ccba', sub = n.fechado ? 'em breve' : '', sobe = sub ? px * 0.95 : 0;
+      const [x, y] = naTela(n.x, n.y), d = (n.t === 3 ? 52 : 42) * z, cor = on(n.id) ? '#ffe3b0' : '#d5ccba';
       // embaixo, em cima, do lado de fora do ramo, do outro, nos cantos: primeiro onde não há nada, depois onde só passa uma linha
-      const eixo = porId[`${n.id.slice(0, 4)}A`]?.x ?? n.x, fora = n.x < eixo - 5 ? -1 : 1, doLado = (h) => [x + h * (d + 5), y + 5 - sobe / 2, h];
-      const vagas = [[x, y + d + px * 0.85, 0], [x, y - d - 4 - sobe, 0], ...(n.forma === 'escudo' ? [[x, y - 78 * z, 0], [x, y + 78 * z + px * 0.6, 0]] : []), doLado(fora), doLado(-fora),
-        ...[[fora, -1], [-fora, -1], [fora, 1], [-fora, 1]].map(([h, v]) => [x + h * (d + 4), y + (v > 0 ? d * 0.75 + px * 0.6 : -d * 0.75 - sobe), h])];
-      const tenta = (cuida) => vagas.some(([a, b, lado]) => letreiro(n.nome, a, b, px, cor, lado, { cuida, sub }));
+      const eixo = porId[`${n.id.slice(0, 4)}A`]?.x ?? n.x, fora = n.x < eixo - 5 ? -1 : 1, doLado = (h) => [x + h * (d + 5), y + 5, h];
+      const vagas = [[x, y + d + px * 0.85, 0], [x, y - d - 4, 0], ...(n.forma === 'escudo' ? [[x, y - 78 * z, 0], [x, y + 78 * z + px * 0.6, 0]] : []), doLado(fora), doLado(-fora),
+        ...[[fora, -1], [-fora, -1], [fora, 1], [-fora, 1]].map(([h, v]) => [x + h * (d + 4), y + (v > 0 ? d * 0.75 + px * 0.6 : -d * 0.75), h])];
+      const tenta = (cuida) => vagas.some(([a, b, lado]) => letreiro(n.nome, a, b, px, cor, lado, { cuida }));
       // o do meio do ramo tem pouco espaço: se não couber numa linha, vai em duas
       const [um, ...resto] = n.nome.split(' '), emDuas = () => n.forma === 'escudo' && resto.length > 0
         && [[x, y - d - 4 - px, 0], [x, y + d + px * 0.85, 0], [x + d + 5, y - 2, 1], [x - d - 5, y - 2, -1]].some(([a, b, lado]) => letreiro(um, a, b, px, cor, lado, { cuida: 2, sub: resto.join(' '), igual: true }));
@@ -300,13 +298,9 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     for (const e of riscos) {
       const a = ponta(e[0]), b = ponta(e[1]);
       if (Math.max(a.x, b.x) + 90 < cam.x - W / 2 / z || Math.min(a.x, b.x) - 90 > cam.x + W / 2 / z || Math.max(a.y, b.y) + 90 < cam.y - H / 2 / z || Math.min(a.y, b.y) - 90 > cam.y + H / 2 / z) continue;
-      const aceso = on(e[0]) && on(e[1]) && valem.has(par(e[0], e[1])), indo = !aceso && trilha.has(par(e[0], e[1]));
+      const aceso = on(e[0]) && on(e[1]), indo = !aceso && trilha.has(par(e[0], e[1]));
       linha(e);
       if (a.tipo === 'norte') { c.strokeStyle = '#5e4c33'; c.lineWidth = 4.5; c.globalAlpha = 0.3; c.stroke(); c.globalAlpha = 1; continue; }
-      if (a.fechado || b.fechado) {                    // até um cadeado: tracejada e fraca
-        c.strokeStyle = indo ? '#d8cdb4' : '#5b4c35'; c.lineWidth = indo ? 5 : 3.5; c.setLineDash([3, 11]); c.stroke(); c.setLineDash([]);
-        continue;
-      }
       c.strokeStyle = '#000'; c.lineWidth = 11; c.globalAlpha = 0.6; c.stroke(); c.globalAlpha = 1;
       if (aceso) { c.strokeStyle = '#f0a94a55'; c.lineWidth = 17; c.stroke(); }
       c.strokeStyle = aceso ? '#ffd79a' : indo ? '#d8cdb4' : '#6e5a3c';
@@ -325,27 +319,18 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
 
   // --- janelinha e plaquinha
   const deAtributo = (k) => [`+${cfg.arvore.cada} de ${NOME[k]}`, DA[k](cfg.progresso.porPonto, cfg.arvore.cada)];
-  const sePega = (n) => n.tipo === 'atributo' || n.tipo === 'efeito';
-  // Do que já é seu até um ponto que ainda não abre, pela árvore inteira. Só informa: quem deixa pegar é a regra
-  function distancia(alvo) {
-    const fila = [COMECO, ...Object.keys(tem())], pai = Object.fromEntries(fila.map((id) => [id, null]));
-    for (let i = 0; i < fila.length && !(alvo in pai); i++) for (const id of viz[fila[i]]) if (!(id in pai) && porId[id].t !== 4) { pai[id] = fila[i]; fila.push(id); }
-    const r = [];
-    for (let id = alvo; pai[id]; id = pai[id]) r.unshift(id);
-    return r;
-  }
   // r: o que falta pegar até ele; faltam: vazio se os pontos livres dão
   function custo(n) {
-    if (n.tipo === 'ponto' || n.tipo === 'bolinha') return { meu: false, r: distancia(n.id), faltam: '' };
     const meu = pego(tem(), n.id), r = (sePega(n) && !meu && rota(tem(), n.id)) || [], falta = Math.max(0, r.length - livres());
     return { meu, r, faltam: !falta ? '' : falta === 1 ? 'Falta 1 ponto' : `Faltam ${falta} pontos` };
   }
-  // o que as duas dizem igual: nome, efeito e aviso; num ponto que não se pega, tudo
+  // o que as duas dizem igual: nome, efeito e aviso; no que não se pega, tudo
   function oQueE(n) {
     if (n.tipo === 'norte') return `<p class="tit">Norte</p><p class="fraco">${NORTE.texto}</p>`;
-    if (n.tipo === 'classe') return `<h3>${n.nome}</h3>${RAMOS.filter((r) => r[1] === n.id).map((r) => `<p><b>${r[2]}</b><br>${r[3]}</p>`).join('')}<p class="fraco">Outra classe sai daqui.</p>`;
-    if (n.tipo === 'ponto' || n.tipo === 'bolinha') {
-      return `${n.tipo === 'bolinha' ? asTres() : `<h3>${n.nome}</h3><p class="fraco">${n.fonte}</p><p>${n.ef}</p>`}<p class="fraco">Custa ${pontos(custo(n).r.length)}</p><p class="ainda">Ainda não dá para pegar${n.fechado ? `. ${PORQUE[n.id]}` : ''}</p>`;
+    if (n.tipo === 'classe') return `<p class="tit">Aqui começa o ${n.nome}</p>`;
+    if (n.tipo === 'bonus') {
+      const { da, provisorio } = bonusDe(cfg, n.id);
+      return `<h3>${n.nome}</h3><p class="fraco">${n.fonte}</p>${provisorio ? `<p>${escrito(da)}</p><p class="ainda">Efeito próprio, em breve: ${n.ef}</p>` : `<p>${n.ef}</p>`}`;
     }
     if (n.tipo === 'comeco') return '<p class="tit">Guerreiro</p><p class="fraco">Seu caminho começa aqui. Não custa ponto.</p>';
     const pede = PRECISA[n.id], skill = cfg.skills.lista[pede];
@@ -374,19 +359,18 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
   function resumido(n) {
     if (!sePega(n)) return oQueE(n);
     const { meu, r, faltam } = custo(n), k = tem()[n.id];
-    const da = n.tipo === 'efeito' ? oQueE(n) : meu ? `<div class="atributos">${atributo(k, deAtributo(k)[0])}</div>` : asTres();
+    const da = n.tipo !== 'atributo' ? oQueE(n) : meu ? `<div class="atributos">${atributo(k, deAtributo(k)[0])}</div>` : asTres();
     return `${da}<p class="fraco">${meu ? 'Já é seu' : `Custa ${pontos(r.length)}`}</p>${faltam ? `<p class="falta">${faltam}</p>` : ''}`;
   }
   function preenche() {
     const n = porId[olho ?? sobre];
     caminho = n ? custo(n).r : [];
     // as linhas por onde se passa: a primeira sai de um ponto que já é dele
-    const vale = n && sePega(n) ? (a, b) => valem.has(par(a, b)) : (a, b) => viz[a].includes(b);
-    const saida = caminho.length && [COMECO, ...Object.keys(tem())].find((id) => vale(id, caminho[0]));
+    const saida = caminho.length && [COMECO, ...Object.keys(tem())].find((id) => vizinhos(id).includes(caminho[0]));
     trilha = new Set(caminho.map((id, i) => par(i ? caminho[i - 1] : saida, id)));
     if (olho) ficha.innerHTML = `<button class="fecha" data-fecha aria-label="Fechar">×</button>${conteudo(n)}`;
     else if (n) plaquinha.innerHTML = resumido(n);
-    (olho ? ficha : plaquinha).classList.toggle('larga', n?.tipo === 'efeito' || n?.tipo === 'ponto');
+    (olho ? ficha : plaquinha).classList.toggle('larga', n?.tipo === 'efeito' || n?.tipo === 'bonus');
     ficha.hidden = !olho;
     plaquinha.hidden = !!olho || !n;
     sujo = true;
@@ -454,7 +438,6 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     for (const nome of Object.values(ATRIBUTOS)) escreve(linhas[nome], String(soma[nome]));
     escreve(linhas.dano, String(heroi.dano));
     escreve(linhas.potencia, String(potencia(mundo)));
-    linhas.fim.hidden = quantos(p.arvore) < ABERTOS.length;
     $('devolver').disabled = !quantos(p.arvore);
   }
 
@@ -549,7 +532,7 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
       if (!de) { aponta(COMECO, true); tela.focus(); return; }
       const o = porId[de];
       let melhor = null, menor = 0.25;
-      for (const id of viz[de]) {
+      for (const id of vizinhos(de) ?? []) {
         const n = porId[id], x = n.x - o.x, y = n.y - o.y, q = (x * d[0] + y * d[1]) / Math.hypot(x, y);
         if (q > menor) { menor = q; melhor = n; }
       }

@@ -1,6 +1,7 @@
 // Progresso do herói: ganho, nível, pontos, efeito nos atributos e o que vai para o salvo.
 // Não conhece tela nem navegador: quem guarda e lê o texto é o guarda.js.
-import { ABERTOS, leArvore, pego, quantos, somaArvore } from './arvore.js';
+import { ABERTOS, leArvore, pego, quantos, somaArvore, somaBonus } from './arvore.js';
+import { arredonda } from './efeitos.js';
 import { leItens } from './itens.js';
 
 export const MATERIAIS = ['couro', 'fibra', 'po'];
@@ -29,10 +30,10 @@ export function barraDoNivel(cfg, nivel) {
   return b.degrau * Math.round((abate.xp * (3 * missoes + b.abates[nivel - 1] * minutos)) / b.parte / b.degrau);
 }
 
-// Um abate; saque: { material: quantidade } do bicho; vezes: XP acelerado, só para testar. Devolve quantos níveis subiu; o XP que sobra passa para a barra seguinte.
-export function ganhaAbate(cfg, p, saque = cfg.combate.lobo.saque, vezes = 1) {
+// Um abate; saque: { material: quantidade } do bicho; vezes: XP acelerado, só para testar; amais: moedas além das de sempre. Devolve quantos níveis subiu; o XP que sobra passa para a barra seguinte.
+export function ganhaAbate(cfg, p, saque = cfg.combate.lobo.saque, vezes = 1, amais = 0) {
   const { abate, limite } = cfg.progresso;
-  p.moedas = Math.min(limite.moedas, p.moedas + abate.moedas);
+  p.moedas = Math.min(limite.moedas, p.moedas + abate.moedas + amais);
   for (const nome in saque) p[nome] = Math.min(limite.material, p[nome] + saque[nome]);
   if (noMaximo(cfg, p)) return 0;
   const antes = p.nivel;
@@ -45,17 +46,19 @@ export function ganhaAbate(cfg, p, saque = cfg.combate.lobo.saque, vezes = 1) {
 // Valores finais do herói; os de base, no config.js, não mudam.
 // ritmo: quantas vezes mais rápido que sem Destreza. O intervalo de base é o que o passo fixo já dava (32 passos).
 // poder: o que a Inteligência soma na potência das skills. pecas: a soma do que está equipado (somaPecas, em itens.js). curaAbate: vida por abate; correr e andar: m/s.
+// Da árvore: poderPct multiplica a potência inteira (efeitos.js); cura: vida por segundo; moedasPct: moedas a mais por abate.
+// As porcentagens de dano e de vida multiplicam o total, com nível, Força e peças, uma vez só; arredonda para o inteiro mais perto.
 export function atributos(cfg, p, pecas = { dano: 0, cadencia: 0, vida: 0, curaAbate: 0, movimento: 0 }) {
-  const c = cfg.combate.heroi, q = cfg.progresso.porPonto, tem = somaArvore(cfg, p.arvore);
-  const ritmo = 1 + q.destreza * tem.destreza + pecas.cadencia / 100, { porNivel } = cfg.progresso, acima = p.nivel - 1;
+  const c = cfg.combate.heroi, q = cfg.progresso.porPonto, tem = somaArvore(cfg, p.arvore), b = somaBonus(cfg, p.arvore);
+  const ritmo = 1 + q.destreza * tem.destreza + pecas.cadencia / 100 + b.ritmoPct, { porNivel } = cfg.progresso, acima = p.nivel - 1;
   const intervalo = Math.ceil(c.intervalo / cfg.passoFixo - EPS) * cfg.passoFixo;
   const passo = 1 + Math.min(cfg.itens.tetoMovimento, pecas.movimento) / 100;
   return {
-    dano: Math.floor(c.dano + porNivel.dano * acima + EPS) + q.forca.dano * tem.forca + pecas.dano,
-    vidaMax: c.vida + porNivel.vida * acima + q.forca.vida * tem.forca + (pego(p.arvore, 'cES1S') ? cfg.arvore.nos.cES1S.vida : 0) + pecas.vida,
-    ritmo, poder: q.inteligencia * tem.inteligencia,
+    dano: arredonda((Math.floor(c.dano + porNivel.dano * acima + EPS) + q.forca.dano * tem.forca + pecas.dano + b.dano) * (1 + b.danoPct)),
+    vidaMax: arredonda((c.vida + porNivel.vida * acima + q.forca.vida * tem.forca + (pego(p.arvore, 'cES1S') ? cfg.arvore.nos.cES1S.vida : 0) + pecas.vida + b.vida) * (1 + b.vidaPct)),
+    ritmo, poder: q.inteligencia * tem.inteligencia + b.potencia, poderPct: b.potenciaPct, cura: b.cura, moedasPct: b.moedasPct,
     intervalo: intervalo / ritmo, contato: c.contato / ritmo,
-    curaAbate: cfg.combate.curaAbate + pecas.curaAbate, correr: cfg.heroi.correr * passo, andar: cfg.heroi.andar * passo,
+    curaAbate: cfg.combate.curaAbate + pecas.curaAbate, correr: cfg.heroi.correr * passo + b.correr, andar: cfg.heroi.andar * passo + b.correr,
   };
 }
 

@@ -15,8 +15,8 @@ export const novosEfeitos = () => ({
 // Os números do ponto se o herói o tem, ou null
 export const no = (mundo, id) => (pego(mundo.progresso.arvore, id) ? mundo.cfg.arvore.nos[id] : null);
 
-// Potência P das skills (spec 16), com a Inteligência
-export const potencia = (mundo) => mundo.cfg.skills.base + mundo.heroi.dano + mundo.heroi.poder;
+// Potência P das skills (spec 16), com a Inteligência e a árvore
+export const potencia = (mundo) => arredonda((mundo.cfg.skills.base + mundo.heroi.dano + mundo.heroi.poder) * (1 + mundo.heroi.poderPct));
 
 export function passoEfeitos(h, dt) {
   const e = h.efeitos, conta = (v) => Math.max(0, v - dt);

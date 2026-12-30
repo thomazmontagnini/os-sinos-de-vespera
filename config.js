@@ -102,7 +102,7 @@ export const CONFIG = {
       ],
     },
   },
-  // árvore do Guerreiro (spec 19). cada: pontos de atributo de cada bolinha pequena; nos: os números dos 13 efeitos (nomes em regras/arvore.js).
+  // árvore (spec 19). cada: pontos de atributo de cada bolinha pequena; nos: os números dos 13 efeitos (nomes em regras/arvore.js).
   // vida: a mais; menos: fração tirada do próximo golpe recebido; mais: fração a mais do dano, ou da velocidade; parte: fração de P, ou do dano (corte);
   // dura, ate e espera: segundos (espera: no máximo uma vez a cada)
   arvore: {
@@ -121,6 +121,20 @@ export const CONFIG = {
       cES2P: { parte: 0.14, pulso: 1, dura: 3 },
       cES2B: { mais: 0.35 },
       cES2A: { tira: 0.5, espera: 3 },
+    },
+    // os outros pontos: dano, vida e potencia somam; cura: vida por segundo; correr: m/s; os Pct são frações, somam entre si e entram uma vez só.
+    // escritos: o que o texto do ponto diz, por torre (as bolinhas), nas comunidades, e nos grandes que são só número
+    escritos: {
+      comunidade: { danoPct: 0.01, vidaPct: 0.01 },
+      varzea: { cura: 4 }, hortas: { vida: 14 }, escoria: { dano: 5 }, neves: { potencia: 6 }, mare: { correr: m(3) },      // na demo a velocidade é em pontos de tela
+      e0: { danoPct: 0.04, vidaPct: 0.04 }, e5: { potenciaPct: 0.05, vidaPct: 0.05 }, hortas3: { vidaPct: 0.08 }, p0: { moedasPct: 0.1 },
+    },
+    // PROVISÓRIOS, até o efeito próprio de cada ponto existir: por tamanho (1 bolinha, 2 grande, 3 sino) e desenho. parecido: desenho que usa o número de outro
+    provisorios: {
+      1: { malho: { danoPct: 0.01 }, escudo: { vidaPct: 0.01 } },
+      2: { malho: { danoPct: 0.04 }, escudo: { vidaPct: 0.04 }, folha: { ritmoPct: 0.04 }, estrela: { potenciaPct: 0.04 } },
+      3: { sino: { danoPct: 0.05, vidaPct: 0.05 } },
+      parecido: { cristal: 'malho', onda: 'folha', neve: 'estrela', roda: 'escudo', casa: 'escudo' },
     },
   },
   // peças que caem (specs 12 a 14). bases: nome, espaço, nível e número de docs/equipamentos/v2/pecas.csv (as Botas são novas, nome provisório).

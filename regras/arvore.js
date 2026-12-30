@@ -1,40 +1,23 @@
-// Árvore do Guerreiro (spec 19): os pontos, as ligações, a rota, pegar, trocar, tirar e a leitura do salvo. Sem desenho.
-// O que está pego é um objeto { id: valor }, como vai para o salvo: 'F', 'D' ou 'I' num ponto de atributo, 1 num de efeito.
+// Árvore (spec 19): os pontos, as ligações, a rota, pegar, trocar, tirar e a leitura do salvo. Sem desenho.
+// O que está pego é um objeto { id: valor }, como vai para o salvo: 'F', 'D' ou 'I' num ponto de atributo, 1 nos outros.
 // Nada aqui muda o objeto recebido: pegar, trocar e tirar devolvem outro. Quem aplica no herói é combate.js; os números estão no config.js.
+import { COMECOS, DOS_RAMOS, DO_REINO, EFEITOS, ESTRADA, LIGACOES } from './arvore-pontos.js';
+
 export const ATRIBUTOS = { F: 'forca', D: 'destreza', I: 'inteligencia' };
 export const COMECO = 'gES';
 const SUGERIDO = 'F';                    // o atributo de quem está do lado do Guerreiro
 
-// Só passivas. Posições do esboço aprovado, com os ramos em losango para nenhuma linha cruzar outra. tipo: 'comeco', 'atributo', 'efeito' ou 'breve' (aparece, mas não se pega nem atravessa)
+// tipo: 'comeco' (já é dele), 'classe' (começo de outra: não se pega nem se atravessa), 'atributo', 'efeito' (os 13 do Guerreiro) ou 'bonus'
+// t: tamanho no mapa (1 bolinha, 2 grande, 3 sino, 4 começo); ef: o texto escrito do ponto; forma: o desenho dele
 export const PONTOS = {};
-const poe = (tipo, lista) => { for (const [id, x, y, nome] of lista) PONTOS[id] = { id, x, y, tipo, ...(nome && { nome }) }; };
-poe('comeco', [[COMECO, 2, 543, 'Guerreiro']]);
-poe('atributo', [
-  ['sES-1', 91, 739], ['sES-1b', 181, 851], ['sES1', -91, 739], ['sES1b', -181, 851], ['i5', 266, 991], ['i6', 0, 1056], ['i7', -266, 991],
-  ['m10', 435, 1622], ['m11', 230, 1750], ['m12', 0, 1766], ['m13', -230, 1750], ['m14', -435, 1622],
-]);
-poe('efeito', [
-  ['cES1S', 280, 1126, 'Guarda da Ponte'], ['cES1D', 392, 1230, 'Ombro de pedra'], ['cES1E', 168, 1230, 'Bagagem leve'], ['cES1A', 280, 1340, 'Escudo da Várzea'],
-  ['cES1P', 405, 1440, 'Giro de amparo'], ['cES1B', 155, 1440, 'Praça aberta'], ['cES1T', 280, 1510, 'Rebites'],
-  ['cES2S', -280, 1126, 'Esgrimista da Forja'], ['cES2D', -168, 1230, 'Fio da têmpera'], ['cES2E', -392, 1230, 'Tempo de bigorna'],
-  ['cES2A', -280, 1340, 'Lâmina do Rebate'], ['cES2P', -155, 1440, 'Limalha viva'], ['cES2B', -405, 1440, 'Círculo de duelo'],
-]);
-poe('breve', [
-  ['cES2T', -280, 1510],
-]);
-// só estes entram em conta; o começo já é do herói
-export const ABERTOS = Object.values(PONTOS).filter((p) => p.tipo === 'atributo' || p.tipo === 'efeito').map((p) => p.id);
-const aberto = (id) => Object.hasOwn(PONTOS, id) && (PONTOS[id].tipo === 'atributo' || PONTOS[id].tipo === 'efeito');
+for (const [id, x, y, nome] of COMECOS) PONTOS[id] = { id, x, y, t: 4, tipo: id === COMECO ? 'comeco' : 'classe', nome };
+for (const [id, x, y] of ESTRADA) PONTOS[id] = { id, x, y, t: 1, tipo: 'atributo' };
+for (const [id, x, y, nome] of EFEITOS) PONTOS[id] = { id, x, y, t: 2, tipo: 'efeito', nome };
+for (const [id, x, y, t, forma, nome, ef] of [...DOS_RAMOS, ...DO_REINO]) PONTOS[id] = { id, x, y, t, tipo: 'bonus', forma, nome, ef };
+const aberto = (id) => Object.hasOwn(PONTOS, id) && !['comeco', 'classe'].includes(PONTOS[id].tipo);
+// todos os que se pegam; o começo já é do herói
+export const ABERTOS = Object.keys(PONTOS).filter(aberto);
 
-// [de, até, curva]: quanto a linha arqueia, em fração do comprimento
-export const LIGACOES = [
-  ['gES', 'sES-1', -0.12], ['sES-1', 'sES-1b', -0.1], ['sES-1b', 'i5', -0.08], ['gES', 'sES1', 0.12], ['sES1', 'sES1b', 0.1], ['sES1b', 'i7', 0.08],
-  ['i5', 'i6', 0.07], ['i6', 'i7', 0.07], ['m10', 'm11', 0.05], ['m11', 'm12', 0.05], ['m12', 'm13', 0.05], ['m13', 'm14', 0.05],
-  ['cES1S', 'i5', 0.04], ['cES1P', 'm10', 0.1], ['cES1B', 'm11', -0.1], ['cES2S', 'i7', 0.04], ['cES2P', 'm13', 0.1], ['cES2B', 'm14', -0.1],
-  // cada ramo é um losango: o primeiro ponto abre em dois, que se juntam no do meio e descem cada um para a estrada
-  ...[1, 2].flatMap((r) => [['S', 'D', 0.1], ['S', 'E', -0.1], ['D', 'P', -0.05], ['E', 'B', 0.05], ['D', 'A', 0.1], ['E', 'A', -0.1]].map(([a, b, c]) => [`cES${r}${a}`, `cES${r}${b}`, c])),
-  ['cES1A', 'cES1T', 0],
-];
 const VIZINHOS = Object.fromEntries(Object.keys(PONTOS).map((id) => [id, []]));
 for (const [a, b] of LIGACOES) { VIZINHOS[a].push(b); VIZINHOS[b].push(a); }
 export const vizinhos = (id) => VIZINHOS[id];
@@ -53,7 +36,7 @@ export function rota(tem, alvo) {
       for (let id = alvo; pai[id] !== null; id = pai[id]) volta.unshift(id);
       return volta;
     }
-    for (const id of VIZINHOS[fila[i]]) if (!(id in pai)) { pai[id] = fila[i]; fila.push(id); }
+    for (const id of VIZINHOS[fila[i]]) if (!(id in pai) && aberto(id)) { pai[id] = fila[i]; fila.push(id); }
   }
   return null;
 }
@@ -94,6 +77,21 @@ export function solta(tem, id) {
 export function somaArvore(cfg, tem) {
   const soma = { forca: 0, destreza: 0, inteligencia: 0 };
   for (const [id, v] of Object.entries(tem)) if (PONTOS[id].tipo === 'atributo') soma[ATRIBUTOS[v]] += cfg.arvore.cada;
+  return soma;
+}
+
+// O que um ponto de bônus dá: { da, provisorio }. da: o que está escrito, quando é um número simples que o jogo já sabe contar;
+// senão, provisorio, um bônus simples pelo desenho e pelo tamanho, até o efeito próprio existir. Os números estão no config.js.
+export function bonusDe(cfg, id) {
+  const { t, forma } = PONTOS[id], { escritos, provisorios } = cfg.arvore;
+  const escrito = escritos[t > 1 ? id : id.match(/^[a-z]{3,}/)?.[0] ?? 'comunidade'];
+  return escrito ? { da: escrito, provisorio: false } : { da: provisorios[t][provisorios.parecido[forma] ?? forma], provisorio: true };
+}
+
+// Tudo o que os pontos de bônus dão, somado. Os que terminam em Pct são frações e somam entre si; quem as aplica, uma vez só, é progresso.js
+export function somaBonus(cfg, tem) {
+  const soma = { dano: 0, vida: 0, potencia: 0, cura: 0, correr: 0, danoPct: 0, vidaPct: 0, ritmoPct: 0, potenciaPct: 0, moedasPct: 0 };
+  for (const id of Object.keys(tem)) if (PONTOS[id].tipo === 'bonus') for (const [nome, v] of Object.entries(bonusDe(cfg, id).da)) soma[nome] += v;
   return soma;
 }
 
