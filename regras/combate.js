@@ -56,7 +56,7 @@ function novoHeroi(h, mundo) {
     troca: null,                                   // a vida antes de trocar de peça (ver refaz)
     recarga: Object.fromEntries(Object.keys(mundo.cfg.skills.lista).map((nome) => [nome, 0])),     // skills (spec 16), em segundos
     bastiao: 0,                                    // quanto falta do Bastião
-    efeitos: novosEfeitos(),                       // os da árvore (efeitos.js)
+    efeitos: novosEfeitos(),                       // os das árvores (efeitos.js)
     pocoes: h.pocoes ?? mundo.cfg.combate.pocao.quantas,     // morrer não devolve poção
   });
 }
@@ -72,7 +72,7 @@ function novoLobo(l, mundo) {
     vida, vidaMax: vida, cd: c.primeiro, alerta: false, recalcula: 0, morto: false, volta: 0,
     voltando: false, golpeado: null,              // desistiu e vai para a origem; onde apanhou além do limite
     espera: sorteado(mundo, c.passeio.para), antes: [x, z], empacado: 0, atordoado: 0,
-    lento: 0, corte: null,                        // da árvore: segundos mais devagar; o corte, { valor, pulso, resta }
+    lento: 0, corte: null,                        // das melhorias do Giro: segundos mais devagar; o corte, { valor, pulso, resta }
   });
 }
 
@@ -82,6 +82,7 @@ export function criaMundo({ mapa, grade, cfg, sorteio, sorteioItens = Math.rando
   const mundo = { mapa, grade, cfg, sorteio, sorteioItens, eventos: [], progresso: salvo ? { ...salvo.progresso } : novoProgresso(), lugar: null, mudandoLugar: 0, troco: 0,
     vezesXp: 1 };                                  // só o botão de teste muda (config.js, xpTeste)
   mundo.skills = [...salvo?.skills ?? []];         // as aprendidas, na ordem da escolha (spec 16)
+  mundo.melhorias = [...salvo?.melhorias ?? []];   // as delas, por id, na ordem em que foram pegas (spec 22)
   mundo.itens = salvo?.itens ? { achados: [...salvo.itens.achados], equipado: { ...salvo.itens.equipado } } : novosItens();
   // peças no chão (spec 13): o exemplar (itens.js) com x e z. O uid é de cada uma e nunca se repete, no chão ou na mochila
   const doSalvo = salvo?.chao ?? [];
@@ -150,6 +151,7 @@ export const comparaPeca = (mundo, uid) => compara(finaisDe(mundo), finaisDe(mun
 export function recomeca(mundo) {
   mundo.progresso = novoProgresso();
   mundo.skills = [];
+  mundo.melhorias = [];
   mundo.itens = novosItens();
   mundo.chao = [];
   mundo.eventos.length = 0;
@@ -378,9 +380,9 @@ function passoLobo(mundo, l, dt) {
 }
 
 // Praça aberta: por uns segundos o bicho anda mais devagar
-const freio = (mundo, l) => (l.lento > EPS ? 1 - mundo.cfg.arvore.nos.cES1B.lento : 1);
+const freio = (mundo, l) => (l.lento > EPS ? 1 - mundo.cfg.skills.melhorias.praca.lento : 1);
 
-// O que a árvore deixou no bicho corre mesmo longe do herói: a lentidão acaba, o corte tira vida a cada pulso
+// O que o Giro deixou no bicho corre mesmo longe do herói: a lentidão acaba, o corte tira vida a cada pulso
 function passoMarcas(mundo, l, dt) {
   l.lento = Math.max(0, l.lento - dt);
   if (!l.corte) return;
@@ -389,7 +391,7 @@ function passoMarcas(mundo, l, dt) {
   c.pulso -= dt;
   if (c.resta <= EPS) l.corte = null;
   if (c.pulso > EPS) return;
-  c.pulso += mundo.cfg.arvore.nos.cES2P.pulso;
+  c.pulso += mundo.cfg.skills.melhorias.limalha.pulso;
   fere(mundo, l, c.valor, { corte: true });
 }
 

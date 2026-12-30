@@ -1,4 +1,4 @@
-// Efeitos da árvore na luta (spec 19): a barreira e tudo o que dura uns segundos no herói. Sem desenho.
+// Efeitos das duas árvores na luta (specs 19 e 22): a barreira e tudo o que dura uns segundos no herói. Sem desenho.
 // O estado fica em heroi.efeitos (o que fica no bicho, corte e lentidão, está em combate.js); morrer ou recomeçar zera.
 import { pego } from './arvore.js';
 
@@ -14,6 +14,9 @@ export const novosEfeitos = () => ({
 
 // Os números do ponto se o herói o tem, ou null
 export const no = (mundo, id) => (pego(mundo.progresso.arvore, id) ? mundo.cfg.arvore.nos[id] : null);
+
+// O mesmo, para uma melhoria da árvore de skills. O que já está valendo quando ela é devolvida termina o tempo
+export const melhoria = (mundo, id) => (mundo.melhorias.includes(id) ? mundo.cfg.skills.melhorias[id] : null);
 
 // Potência P das skills (spec 16), com a Inteligência e a árvore
 export const potencia = (mundo) => arredonda((mundo.cfg.skills.base + mundo.heroi.dano + mundo.heroi.poder) * (1 + mundo.heroi.poderPct));
@@ -33,10 +36,10 @@ export function poeBarreira(mundo, vale, dura) {
 
 // Um golpe de "cheio" chega no herói: o que sai da vida e o que a barreira segurou. Gasta o Ombro e o Escudo.
 export function recebe(mundo, cheio) {
-  const h = mundo.heroi, e = h.efeitos, { nos } = mundo.cfg.arvore;
-  let passa = h.bastiao > EPS ? mundo.cfg.skills.lista.bastiao.recebe : 1;
-  if (e.ombro > EPS) passa *= 1 - nos.cES1D.menos;
-  if (e.escudo > EPS) passa *= 1 - nos.cES2S.menos;
+  const h = mundo.heroi, e = h.efeitos, { arvore, skills } = mundo.cfg;
+  let passa = h.bastiao > EPS ? skills.lista.bastiao.recebe : 1;
+  if (e.ombro > EPS) passa *= 1 - skills.melhorias.ombro.menos;
+  if (e.escudo > EPS) passa *= 1 - arvore.nos.cES2S.menos;
   e.ombro = e.escudo = 0;
   const dano = Math.max(1, Math.ceil(cheio * passa - EPS)), barrado = Math.min(dano, e.barreira.vale);
   e.barreira.vale -= barrado;
@@ -44,9 +47,9 @@ export function recebe(mundo, cheio) {
 }
 
 // Quantas vezes mais rápido ele ataca, e a que velocidade anda, neste instante
-export const pressa = (mundo) => (mundo.heroi.efeitos.ritmo > EPS ? 1 + mundo.cfg.arvore.nos.cES2E.mais : 1);
+export const pressa = (mundo) => (mundo.heroi.efeitos.ritmo > EPS ? 1 + mundo.cfg.skills.melhorias.bigorna.mais : 1);
 export function velocidades(mundo) {
-  const h = mundo.heroi, f = h.efeitos.marcha > EPS ? 1 + mundo.cfg.arvore.nos.cES1E.mais : 1;
+  const h = mundo.heroi, f = h.efeitos.marcha > EPS ? 1 + mundo.cfg.skills.melhorias.bagagem.mais : 1;
   return { correr: h.correr * f, andar: h.andar * f };
 }
 
@@ -54,7 +57,7 @@ export function velocidades(mundo) {
 export function golpeAcertou(mundo, acertados) {
   const h = mundo.heroi, e = h.efeitos, feito = { todos: 0, terceiro: null, nele: 0 };
   if (e.tempera.golpes) {
-    feito.todos = mundo.cfg.arvore.nos.cES2D.mais;
+    feito.todos = mundo.cfg.skills.melhorias.tempera.mais;
     e.tempera.golpes--;
   }
   const s = no(mundo, 'cES2S');

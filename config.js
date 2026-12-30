@@ -70,12 +70,38 @@ export const CONFIG = {
   // skills do Guerreiro (spec 16; raios e recargas da demo). niveis: em cada um, uma escolha; base: potência P = base + dano do herói + Inteligência;
   // espera: segundos entre duas usadas sozinhas. parte: fração de P (dano, ou cura no Bastião); atordoa e dura: segundos;
   // recebe: fração do dano que passa com o Bastião; sozinho: quando a caça usa (distância até o bicho, ou fração da vida)
+  // árvore de skills (spec 22). porPonto: um ponto de skill a cada tantos níveis; armas: os tipos (itens.bases, "arma") e o que vale sem peça;
+  // uma skill com "arma" só se usa com ela (nenhuma das três tem). melhorias: um ponto cada, da skill escrita; o id vai para o salvo e não muda.
+  // menos: fração tirada do próximo golpe recebido; mais: fração a mais do dano, ou da velocidade; parte: fração de P (barreira), ou do dano (corte);
+  // dura, ate e pulso: segundos. Números da antiga árvore de passivas (spec 19); PROVISÓRIOS: largo e firme.
+  // breve: as que ainda não existem, só para mostrar
   skills: {
-    niveis: [2, 5, 9], base: 41, espera: 0.32,
+    niveis: [2, 5, 9], base: 41, espera: 0.32, porPonto: 3,
+    armas: { escudo: 'Espada e escudo', broquel: 'Espada e broquel' }, semPeca: 'escudo',
     lista: {
       giro: { nome: 'Giro', tecla: 'Q', parte: 1, raio: m(219), recarga: 3.6, sozinho: m(198) },
       abalo: { nome: 'Abalo', tecla: 'F', parte: 1.35, raio: m(280), recarga: 7, atordoa: 2, sozinho: m(280) },
       bastiao: { nome: 'Bastião', tecla: 'C', parte: 0.6, recarga: 16, dura: 4, recebe: 0.45, sozinho: 0.6 },
+    },
+    melhorias: {
+      praca: { skill: 'giro', nome: 'Praça aberta', raio: m(255), lento: 0.12, dura: 2 },
+      limalha: { skill: 'giro', nome: 'Limalha viva', parte: 0.14, pulso: 1, dura: 3 },
+      amparo: { skill: 'giro', nome: 'Giro de amparo', parte: 0.16, dura: 2 },
+      duelo: { skill: 'giro', nome: 'Círculo de duelo', mais: 0.35 },
+      largo: { skill: 'abalo', nome: 'Mais largo', raio: 4.2 },
+      ombro: { skill: 'abalo', nome: 'Ombro de pedra', menos: 0.12, ate: 4 },
+      tempera: { skill: 'abalo', nome: 'Fio da têmpera', golpes: 2, mais: 0.14, ate: 4 },
+      firme: { skill: 'bastiao', nome: 'Mais firme', dura: 6 },
+      bagagem: { skill: 'bastiao', nome: 'Bagagem leve', mais: 0.1, dura: 3 },
+      bigorna: { skill: 'bastiao', nome: 'Tempo de bigorna', mais: 0.15, dura: 3 },
+    },
+    breve: {
+      tranca: { nome: 'Tranca do cais', tecla: 'F', arma: 'escudo' },
+      capa: { nome: 'Capa de balsa', tecla: 'C', arma: 'escudo' },
+      ponte: { nome: 'Ponte de braços', tecla: 'V', arma: 'escudo' },
+      estoque: { nome: 'Estoque de cobre', tecla: 'F', arma: 'broquel' },
+      retorno: { nome: 'Guarda de retorno', tecla: 'C', arma: 'broquel' },
+      martelo: { nome: 'Martelo sem fogo', tecla: 'V', arma: 'broquel' },
     },
   },
   // XP, nível e moedas (spec 07). Por nível acima do 1 (spec 19): porNivel, sozinho (o dano total arredonda para baixo), e um ponto de árvore;
@@ -102,24 +128,16 @@ export const CONFIG = {
       ],
     },
   },
-  // árvore (spec 19). cada: pontos de atributo de cada bolinha pequena; nos: os números dos 13 efeitos (nomes em regras/arvore.js).
-  // vida: a mais; menos: fração tirada do próximo golpe recebido; mais: fração a mais do dano, ou da velocidade; parte: fração de P, ou do dano (corte);
+  // árvore (spec 19). cada: pontos de atributo de cada bolinha pequena; nos: os números dos 5 efeitos próprios (nomes em regras/arvore-pontos.js).
+  // vida: a mais; menos: fração tirada do próximo golpe recebido; mais: fração a mais do dano, ou segundos na barreira; parte: fração de P;
   // dura, ate e espera: segundos (espera: no máximo uma vez a cada)
   arvore: {
     cada: 5,
     nos: {
       cES1S: { vida: 12 },
-      cES1D: { menos: 0.12, ate: 4 },
-      cES1E: { mais: 0.1, dura: 3 },
-      cES1P: { parte: 0.16, dura: 2 },
-      cES1B: { raio: m(255), lento: 0.12, dura: 2 },
       cES1A: { mais: 1 },               // segundos a mais em toda barreira
       cES1T: { abaixo: 0.5, parte: 0.1, espera: 3 },
       cES2S: { cada: 3, mais: 0.25, menos: 0.15, ate: 2 },
-      cES2D: { golpes: 2, mais: 0.14, ate: 4 },
-      cES2E: { mais: 0.15, dura: 3 },
-      cES2P: { parte: 0.14, pulso: 1, dura: 3 },
-      cES2B: { mais: 0.35 },
       cES2A: { tira: 0.5, espera: 3 },
     },
     // os outros pontos: dano, vida e potencia somam; cura: vida por segundo; correr: m/s; os Pct são frações, somam entre si e entram uma vez só.
@@ -139,7 +157,7 @@ export const CONFIG = {
   },
   // peças que caem (specs 12 a 14). bases: nome, espaço, nível e número de docs/equipamentos/v2/pecas.csv (as Botas são novas, nome provisório).
   // cadencia (velocidade de ataque) e movimento: pontos percentuais; curaAbate: vida por abate. habilidade: tem um efeito escrito que
-  // ainda não vale; unico: peça de nome próprio, só na raridade "unico" (nenhuma por enquanto)
+  // ainda não vale; arma: o tipo, que decide as skills que acendem (skills.armas); unico: peça de nome próprio, só na raridade "unico" (nenhuma por enquanto)
   itens: {
     bases: [
       { id: 'R01-01', nome: 'Luvas de batedor', espaco: 'maos', nivel: 1, dano: 4 },
@@ -147,11 +165,11 @@ export const CONFIG = {
       { id: 'BOTAS-1', nome: 'Botas de viagem', espaco: 'botas', nivel: 1, movimento: 8 },
       { id: 'R01-06', nome: 'Manoplas de aço', espaco: 'maos', nivel: 4, dano: 7 },
       { id: 'T01-ES1', nome: 'Gibão de escamas · Mel silvestre', espaco: 'peito', nivel: 2, vida: 34 },
-      { id: 'W01-ES2', nome: 'Espada e broquel de forja · Mel silvestre', espaco: 'arma', nivel: 1, dano: 9 },
+      { id: 'W01-ES2', nome: 'Espada e broquel de forja · Mel silvestre', espaco: 'arma', arma: 'broquel', nivel: 1, dano: 9 },
       { id: 'R01-02', nome: 'Luvas de mensageiro', espaco: 'maos', nivel: 2, cadencia: 15 },
       { id: 'J01-ES1', nome: 'Argola de amarra · Mel silvestre', espaco: 'acessorio', nivel: 3, vida: 8, habilidade: true },
       { id: 'J01-ES2', nome: 'Anel de bigorna · Mel silvestre', espaco: 'acessorio', nivel: 3, dano: 1, habilidade: true },
-      { id: 'W01-ES1', nome: 'Espada e escudo de balsa · Mel silvestre', espaco: 'arma', nivel: 1, dano: 7, vida: 7 },
+      { id: 'W01-ES1', nome: 'Espada e escudo de balsa · Mel silvestre', espaco: 'arma', arma: 'escudo', nivel: 1, dano: 7, vida: 7 },
     ],
     // chance: por abate, de qualquer bicho; depois sorteia a raridade e, por igual, uma base das que aquele bicho solta
     chance: 0.015,

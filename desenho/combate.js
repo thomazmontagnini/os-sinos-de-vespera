@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criaRastro } from './rastro.js';
 import { criaEfeitos } from './efeitos.js';
+import { melhoria } from '../regras/efeitos.js';
 
 // Junta caixas coloridas num corpo só. Todo bicho olha para +z.
 function corpoDeBlocos(monta) {
@@ -158,11 +159,13 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco, 
   function evento(e) {
     if (e.tipo === 'golpe') {
       daSkill = false;
+      rastro.corta(false);
       armado.bate(e.corte, e.ritmo);
     } else if (e.tipo === 'skill') {
       efeitos.usou(e.nome);
       if (e.nome === 'bastiao') return;                         // só a casca e a cura
       daSkill = true;
+      rastro.corta(e.nome === 'giro' && !!melhoria(mundo, 'limalha'));
       armado.bate(e.nome === 'giro' ? 1 : 2, mundo.heroi.ritmo);
     } else if (e.tipo === 'contato') {
       if (!daSkill) armado.toca(e.acertos > 0, contato);

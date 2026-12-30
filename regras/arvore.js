@@ -7,8 +7,8 @@ export const ATRIBUTOS = { F: 'forca', D: 'destreza', I: 'inteligencia' };
 export const COMECO = 'gES';
 const SUGERIDO = 'F';                    // o atributo de quem está do lado do Guerreiro
 
-// tipo: 'comeco' (já é dele), 'classe' (começo de outra: não se pega nem se atravessa), 'atributo', 'efeito' (os 13 do Guerreiro) ou 'bonus'
-// t: tamanho no mapa (1 bolinha, 2 grande, 3 sino, 4 começo); ef: o texto escrito do ponto; forma: o desenho dele
+// tipo: 'comeco' (já é dele), 'classe' (começo de outra: não se pega nem se atravessa), 'atributo', 'efeito' (os 5 do Guerreiro) ou 'bonus'
+// t: tamanho no mapa (1 bolinha, 2 grande, 3 sino, 4 começo); ef: o texto escrito do ponto, se há; forma: o desenho dele
 export const PONTOS = {};
 for (const [id, x, y, nome] of COMECOS) PONTOS[id] = { id, x, y, t: 4, tipo: id === COMECO ? 'comeco' : 'classe', nome };
 for (const [id, x, y] of ESTRADA) PONTOS[id] = { id, x, y, t: 1, tipo: 'atributo' };

@@ -7,7 +7,7 @@ import { direcaoTeclas } from './regras/movimento.js';
 import { criaMundo, ordenaAndar, ordenaAtaque, ordenaPegar, desistePeca, passoMundo, beber, equipa, esvaziaArvore, jogaFora, pegaPonto, recomeca, tira, tiraPonto, trocaPonto } from './regras/combate.js';
 import { criaCaca, alternaCaca, apagaCaca, comandoJogador, mudaRaio, passoCaca, raioDe, situacao, poucaVida } from './regras/caca.js';
 import { leSalvo, pontosLivres, textoDoSalvo } from './regras/progresso.js';
-import { aprende, usa } from './regras/skills.js';
+import { aprende, armaDe, devolveMelhoria, devolveMelhorias, pegaMelhoria, pontosDeSkillLivres, usa } from './regras/skills.js';
 import { velocidades } from './regras/efeitos.js';
 import { andaVista, criaVista, dePerto, enquadra, ocupado, passoVista, poeVista, rolaVista } from './regras/zoom.js';
 import { criaPassoFixo } from './regras/passo-fixo.js';
@@ -39,6 +39,7 @@ async function abre() {
   else if (lido?.antigo) guarda.copia(`versao${lido.antigo}`);
   if (lido?.descartou) guarda.copia('itens');
   if (lido?.descartouSkills) guarda.copia('skills');
+  if (lido?.descartouMelhorias) guarda.copia('melhorias');
   if (lido?.descartouArvore) guarda.copia('arvore');
   const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
   const { heroi, lobos } = mundo;
@@ -88,8 +89,10 @@ async function abre() {
     mundo,
     cfg: CONFIG,
     escolhe: (nome) => aprende(mundo, nome),
+    melhora: (id) => pegaMelhoria(mundo, id),
+    devolve: (id) => devolveMelhoria(mundo, id),
+    devolveTudo: () => devolveMelhorias(mundo),
     usa: (tecla) => dispara(`Key${tecla}`),
-    ocupada: () => arvore.aberta || !$('mochila').hidden,
   });
   const minimapa = criaMinimapa({
     mapa: BOSQUE,
@@ -99,9 +102,11 @@ async function abre() {
     raio: () => raioDe(caca, mundo),
     painelAberto: () => ['arvore', 'mochila', 'skills'].some((id) => !$(id).hidden),
   });
+  // uma das duas árvores cobre a tela toda; o jogo continua por trás
+  const cobre = () => arvore.aberta || skills.aberta;
   const fechaPaineis = () => { arvore.fecha(); mochila.fecha(); skills.fecha(); };
   // Teste dos 50: o jogo está parado e o salvo não é tocado
-  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio, mundo.itens, mundo.chao, mundo.skills);
+  const texto = () => textoDoSalvo(mundo.progresso, heroi.pocoes, caca.raio, mundo.itens, mundo.chao, mundo.skills, mundo.melhorias);
   const grava = () => { if (!teste.rodando) guarda.grava(texto()); };
   addEventListener('pagehide', grava);
   document.addEventListener('visibilitychange', () => { if (document.hidden) grava(); });
@@ -175,12 +180,12 @@ async function abre() {
       naPeca = manda();
     },
     caca() { if (!teste.rodando) { desistePeca(mundo); alternaCaca(caca, mundo); } },
-    circulo(sentido) { if (arvore.aberta) arvore.zoom(1.3 ** sentido); else if (!teste.rodando) mudaRaio(caca, mundo, sentido); },
-    naArvore: () => arvore.aberta,
+    circulo(sentido) { if (arvore.aberta) arvore.zoom(1.3 ** sentido); else if (!teste.rodando && !skills.aberta) mudaRaio(caca, mundo, sentido); },
+    naArvore: cobre,
     arvore() { if (!teste.rodando) { mochila.fecha(); skills.fecha(); minimapa.fecha(); arvore.alterna(); if (arvore.aberta) entrada.solta(); } },
     mochila() { if (!teste.rodando) { arvore.fecha(); skills.fecha(); mochila.alterna(); } },
-    skills() { if (!teste.rodando) { arvore.fecha(); mochila.fecha(); skills.alterna(); } },
-    mapa() { if (!teste.rodando) { arvore.fecha(); if (!dePerto(zoom, CONFIG)) minimapa.alterna(); } },
+    skills() { if (!teste.rodando) { arvore.fecha(); mochila.fecha(); minimapa.fecha(); skills.alterna(); if (skills.aberta) entrada.solta(); } },
+    mapa() { if (!teste.rodando) { arvore.fecha(); skills.fecha(); if (!dePerto(zoom, CONFIG)) minimapa.alterna(); } },
     alternaCorrida() { heroi.correndo = !heroi.correndo; },
     rola(delta) {
       if (teste.rodando) return;
@@ -232,8 +237,8 @@ async function abre() {
   $('fechar').addEventListener('click', () => { $('resultado').hidden = true; });
   $('copiar').addEventListener('click', () => navigator.clipboard.writeText($('texto').textContent));
   // o aviso de caça desligada espera o jogador: sai no primeiro clique ou tecla (as de trocar de janela não contam).
-  // Com a árvore por cima ele não se vê: continua esperando
-  const viu = () => { if (!arvore.aberta) avisoMorte.visto(); };
+  // Com uma árvore por cima ele não se vê: continua esperando
+  const viu = () => { if (!cobre()) avisoMorte.visto(); };
   addEventListener('pointerdown', viu, true);
   addEventListener('keydown', (e) => { if (!e.repeat && !['Alt', 'Control', 'Shift', 'Meta', 'Tab'].includes(e.key)) viu(); }, true);
   const dispara = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));
@@ -365,7 +370,7 @@ async function abre() {
     const custo = window.jogo.custoCapa;
     custo.push(performance.now() - antesDaCapa);
     if (custo.length > 600) custo.shift();
-    if (!arvore.aberta) renderer.render(cena, vista.camera);      // ela cobre tudo; a regra continua
+    if (!cobre()) renderer.render(cena, vista.camera);      // uma árvore cobre tudo; a regra continua
 
     if (teste.rodando && ms > 0) {
       const { andamento, resultado } = teste.mede(ms);
@@ -386,7 +391,7 @@ async function abre() {
     painel.mostra(dt);
     arvore.mostra(dt);
     mochila.mostra(dt, teste.rodando);
-    skills.mostra(teste.rodando);
+    skills.mostra(dt, teste.rodando);
     const antesDoMapa = performance.now();
     minimapa.mostra(dt, x, z, rumo, limpo, teste.rodando);
     const custoDoMapa = window.jogo.custoMapa;
@@ -416,7 +421,7 @@ async function abre() {
       distancia: vista.distancia, giro: vista.camera.quaternion.toArray(), teste: teste.rodando,
       chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles,
       caca: { ligada: caca.ligada, situacao: situacao(caca), falta: caca.pausa, centro: caca.centro, raio: raioDe(caca, mundo), voltando: caca.voltando, vazio: caca.vazio, regresso: caca.regresso, mortes: caca.quedas.length, forte: caca.forte }, poucaVida: poucaVida(mundo),
-      skills: { aprendidas: [...mundo.skills], recarga: { ...heroi.recarga }, bastiao: heroi.bastiao },
+      skills: { aprendidas: [...mundo.skills], melhorias: [...mundo.melhorias], pontos: pontosDeSkillLivres(mundo), arma: armaDe(mundo), recarga: { ...heroi.recarga }, bastiao: heroi.bastiao },
       pocoes: heroi.pocoes, descanso: { descansando: caca.descansando, precisa: caca.precisa },
       progresso: { ...mundo.progresso, livres: pontosLivres(CONFIG, mundo.progresso) },
       itens: { achados: [...mundo.itens.achados], equipado: { ...mundo.itens.equipado } }, chao: mundo.chao.map((p) => ({ ...p })), pegar: heroi.pegar, dano: heroi.dano, ritmo: heroi.ritmo, correr: heroi.correr, andar: heroi.andar, curaAbate: heroi.curaAbate,

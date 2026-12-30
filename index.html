@@ -95,17 +95,73 @@
     #arvore .zoom { right: 8px; bottom: 8px; }
     #fecha-arvore { z-index: 1; }
   }
-  #skills { position: fixed; top: 12px; right: 12px; box-sizing: border-box; width: 320px; background: #000d; border: 1px solid #927a48; padding: 10px 14px; }
-  #skills h2 { margin: 0; font-size: 18px; color: #ecdcb0; }
-  #skills p { margin: 6px 0; color: #ffe08a; }
-  #skills .topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  #skills .linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #4a4030; }
-  #skills .linha > div { flex: 1; color: #d8d0bc; }
-  #skills .linha b { font-size: 16px; color: #ecdcb0; }
-  #skills small { display: block; font-size: 13px; color: #b5ab94; }
-  #skills .estado { font-style: italic; }
-  #skills .tem { color: #7df08a; font-style: normal; font-weight: bold; }
-  #skills [data-skill] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
+  /* árvore de skills (spec 22): cobre a tela toda, como a de passivas */
+  #skills { position: fixed; inset: 0; z-index: 10; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 27vw, 420px); background: #070808; color: #e6dfd0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #927a48 #0b0d10; }
+  #skills p, #skills :is(h2, h3) { margin: 0; }
+  #skills button { min-height: 38px; }
+  #skills button:hover:not(:disabled) { background: #2e2618; }
+  #skills button:disabled { opacity: 0.55; cursor: not-allowed; }
+  #skills .topo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 10px 16px; border-bottom: 1px solid #3b342a; color: #a7a294; }
+  #skills .topo span:empty { display: none; }
+  #skills .topo h2 { font-size: 22px; color: #ecdcb0; }
+  #skills .topo .tem { color: #ffd79a; font-weight: bold; }
+  #skills .topo .botoes { display: flex; gap: 8px; margin-left: auto; }
+  #skills-mapa { width: 100%; height: 100%; }
+  #skills-mapa text { font: 600 var(--letra) Georgia, serif; fill: #e6dfd0; text-anchor: middle; paint-order: stroke; stroke: #070808; stroke-width: 0.28em; stroke-linejoin: round; }
+  #skills-mapa .sub:not(.nome) { font-size: var(--letrinha); font-weight: normal; fill: #aaa597; }
+  #skills-mapa .aro { mix-blend-mode: lighten; }
+  #skills-mapa .liga { fill: none; stroke: #4a4032; stroke-width: 4; }
+  #skills-mapa .liga.acesa { stroke: #a2783f; }
+  #skills-mapa .liga.tem, #skills-mapa .mel.tem .liga { stroke: #ffd79a; }
+  #skills-mapa .mel .liga { stroke-width: 3; }
+  #skills-mapa :is(.no, .mel) { cursor: pointer; }
+  #skills-mapa .fundo { fill: #14110d; stroke: #b98a52; stroke-width: 3; }
+  #skills-mapa .anel { fill: none; stroke: none; stroke-width: 2.5; }
+  #skills-mapa .alvo { fill: transparent; }
+  #skills-mapa .ico { fill: none; stroke: #b98a52; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #skills-mapa [data-arma] .ico { stroke-width: 3; }
+  #skills-mapa .no.tem > .fundo { fill: #c2904f; stroke: #fff0cf; }
+  #skills-mapa .no.tem > .ico { stroke: #160e04; }
+  #skills-mapa .no.abre > .fundo { stroke: #ffe7a0; stroke-width: 4; }
+  #skills-mapa .no.abre .sub { fill: #ffd79a; }
+  #skills-mapa .no.breve > .fundo { stroke-dasharray: 5 4; stroke-width: 2.2; }
+  #skills-mapa .no.fora > .fundo { stroke: #5a4c39; }
+  #skills-mapa .no.fora > .ico { stroke: #7d6a4e; }
+  #skills-mapa .no.fora text { fill: #948d7e; }
+  #skills-mapa .mel .fundo { fill: #0c0d0d; stroke: #6b5a40; stroke-width: 2.4; }
+  #skills-mapa .mel.pode .fundo { stroke: #ffe7a0; }
+  #skills-mapa .mel.tem .fundo { fill: #ffd79a; stroke: #fff; }
+  #skills-mapa .no.sel > .anel { stroke: #ffd79a; }
+  #skills-mapa .no.sel[data-arma] > .fundo { stroke: #ffd79a; }
+  #skills-mapa :is(.no, .mel):hover > .fundo { stroke: #fff; }
+  #skills-painel { box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 18px; overflow: auto; background: #101213; border-left: 1px solid #6b4f2c; font-size: 16px; scrollbar-width: thin; scrollbar-color: #927a48 #0b0d10; }
+  #skills-painel h2 { font-size: 26px; line-height: 1.1; color: #ecdcb0; }
+  #skills-painel h3 { font-size: 16px; color: #ecdcb0; }
+  #skills-painel p:empty { display: none; }
+  #skills-painel .fraco, #skills-dica .fraco { color: #a7a294; font-size: 14px; }
+  #skills-painel .falta, #skills-dica .falta { color: #ffb36b; }
+  #skills-demo { flex: none; width: 100%; height: clamp(120px, 24vh, 230px); background: #1b2417; cursor: default; }
+  #skills #skill-abre { flex: none; color: #130d05; background: #c08d4c; border-color: #ffd79a; font-weight: bold; }
+  #skills #skill-abre:hover { background: #d6a462; }
+  #skill-melhorias { display: grid; gap: 7px; }
+  #skill-melhorias button { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 7px 10px; text-align: left; background: #171614; border-color: #4a4032; }
+  #skill-melhorias i { box-sizing: border-box; grid-row: span 2; width: 18px; height: 18px; border: 2px solid #b98a52; border-radius: 50%; }
+  #skill-melhorias span { font-size: 14px; line-height: 1.3; color: #b5ab94; }
+  #skill-melhorias [aria-pressed="true"] { background: #2a2118; border-color: #b98a52; }
+  #skill-melhorias [aria-pressed="true"] i { background: #ffd79a; }
+  #skills-dica { position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; width: 270px; padding: 10px 12px; background: #101213f7; border: 1px solid #6b4f2c; box-shadow: 0 0 0 3px #0a0a0a, 0 0 0 4px #3b342a, 0 10px 30px #000; font-size: 15px; pointer-events: none; }
+  #skills-dica b { font-size: 18px; color: #ecdcb0; }
+  #skills-dica p { margin-top: 5px; }
+  /* celular: a árvore em cima, a skill embaixo, e a tela toda rola */
+  @media (max-width: 699px) {
+    #skills { display: block; overflow: auto; }
+    #skills .topo { position: sticky; top: 0; z-index: 1; gap: 2px 12px; padding: 6px 10px; background: #070808; }
+    #skills .topo .botoes { order: 1; }
+    #skills .topo button { padding: 4px 8px; }
+    #skills-escolha { order: 2; flex-basis: 100%; }
+    #skills-mapa { display: block; height: auto; }
+    #skills-painel { border: 0; border-top: 1px solid #6b4f2c; overflow: visible; }
+  }
   /* cor de cada skill: a do efeito no chão */
   .giro { color: #6ceeff; }
   .abalo { color: #ffc84a; }
@@ -239,7 +295,7 @@
       <div><dt>Potência</dt><dd data-numero="potencia"></dd></div>
     </dl>
     <div class="acoes"><button id="devolver">Devolver tudo</button><button id="recomecar">Recomeçar do zero</button></div>
-    <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos, skills e itens? Não dá para desfazer.
+    <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos, skills, melhorias e itens? Não dá para desfazer.
       <div class="acoes"><button id="confirma-sim" class="perigo">Apagar tudo</button><button id="confirma-nao">Cancelar</button></div></div>
   </section>
   <button id="fecha-arvore">Fechar (P)</button>
@@ -247,10 +303,23 @@
   <aside id="ficha" class="placa janela" aria-live="polite" hidden></aside>
   <aside id="plaquinha" class="placa janela" role="status" hidden></aside>
 </div>
-<div id="skills" hidden>
-  <div class="topo"><h2>Skills</h2><button id="fecha-skills">Fechar (K)</button></div>
-  <p id="escolhas"></p>
-  <div id="lista-skills"></div>
+<div id="skills" role="dialog" aria-label="Árvore de skills" hidden>
+  <div class="topo">
+    <h2>Skills</h2><span id="skills-nivel"></span><span id="skills-pontos"></span><span id="skills-escolha"></span><span id="skills-vida"></span>
+    <span class="botoes"><button id="skills-devolver">Devolver tudo</button><button id="fecha-skills">Fechar (K)</button></span>
+  </div>
+  <svg id="skills-mapa" aria-label="Skills do Guerreiro"></svg>
+  <section id="skills-painel" aria-live="polite">
+    <div><h2 id="skill-nome"></h2><p id="skill-tecla" class="fraco"></p></div>
+    <canvas id="skills-demo" role="img" aria-label="Demonstração da skill"></canvas>
+    <p id="skill-efeito"></p>
+    <p id="skill-aviso" class="falta"></p>
+    <button id="skill-abre">Abrir esta skill</button>
+    <h3 id="skill-titulo">Melhorias, um ponto cada</h3>
+    <p id="skill-falta" class="falta"></p>
+    <div id="skill-melhorias"></div>
+  </section>
+  <aside id="skills-dica" role="status" hidden></aside>
 </div>
 <div id="icones" hidden></div>
 <div class="rodape">

@@ -32,28 +32,29 @@ export const ESTRADA = [
   ['p7x', 2112, -1205], ['p7y', 2345, -641],
 ];
 
-// os 13 do Guerreiro com efeito próprio: [id, x, y, nome]
+// os 5 do Guerreiro com efeito próprio: [id, x, y, nome]
 export const EFEITOS = [
   ['cES1S', 280, 1126, 'Guarda da Ponte'],
-  ['cES1D', 392, 1230, 'Ombro de pedra'],
-  ['cES1E', 168, 1230, 'Bagagem leve'],
   ['cES1A', 280, 1340, 'Escudo da Várzea'],
-  ['cES1P', 405, 1440, 'Giro de amparo'],
-  ['cES1B', 155, 1440, 'Praça aberta'],
   ['cES1T', 280, 1510, 'Rebites'],
   ['cES2S', -280, 1126, 'Esgrimista da Forja'],
-  ['cES2D', -168, 1230, 'Fio da têmpera'],
-  ['cES2E', -392, 1230, 'Tempo de bigorna'],
   ['cES2A', -280, 1340, 'Lâmina do Rebate'],
-  ['cES2P', -155, 1440, 'Limalha viva'],
-  ['cES2B', -405, 1440, 'Círculo de duelo'],
 ];
 
-// dão um bônus: [id, x, y, tamanho, desenho, nome, efeito escrito]. Tamanho 1 é bolinha, 2 é ponto grande, 3 é sino
+// dão um bônus: [id, x, y, tamanho, desenho, nome, efeito escrito]. Tamanho 1 é bolinha, 2 é ponto grande, 3 é sino.
+// Os oito do Guerreiro sem efeito escrito mudavam skills, que foram para a árvore delas (spec 22): dão só o bônus do desenho, e o nome é provisório
 export const DOS_RAMOS = [
   // Guerreiro: Guarda da Ponte
+  ['cES1D', 392, 1230, 2, 'malho', 'Dano'],
+  ['cES1E', 168, 1230, 2, 'folha', 'Velocidade de ataque'],
+  ['cES1P', 405, 1440, 2, 'estrela', 'Potência das skills'],
+  ['cES1B', 155, 1440, 2, 'malho', 'Dano'],
 
   // Guerreiro: Esgrimista da Forja
+  ['cES2D', -168, 1230, 2, 'malho', 'Dano'],
+  ['cES2E', -392, 1230, 2, 'folha', 'Velocidade de ataque'],
+  ['cES2P', -155, 1440, 2, 'estrela', 'Potência das skills'],
+  ['cES2B', -405, 1440, 2, 'malho', 'Dano'],
   ['cES2T', -280, 1510, 2, 'folha', 'Ângulo certo', 'O primeiro básico em até 3 s após Shift soma 30% do ataque.'],
   // Lanceiro: Ponta de Balsa
   ['cLA1S', 1115, 321, 2, 'estrela', 'Ponta de Balsa', 'Básicos somam 22% do ataque nos alvos a partir de 145 na linha da lança.'],

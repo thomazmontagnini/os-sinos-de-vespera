@@ -18,6 +18,8 @@ export const podePegar = (cfg, p) => pontosLivres(cfg, p) > 0 && quantos(p.arvor
 
 // Quantas skills já deu para escolher até este nível (spec 16)
 export const escolhasDoNivel = (cfg, nivel) => cfg.skills.niveis.filter((n) => n <= nivel).length;
+// Quantos pontos de skill, ao todo, até este nível (spec 22); são separados dos da árvore de passivas
+export const pontosDeSkill = (cfg, nivel) => Math.floor(nivel / cfg.skills.porPonto);
 
 // XP para sair do nível (regra da demo, src/game.js): minutos desejados x XP por minuto, em degraus. 0 no último nível.
 export function barraDoNivel(cfg, nivel) {
@@ -72,11 +74,11 @@ export const danoDoBicho = (cfg, p, tipo) => Math.round(cfg.combate[tipo].dano *
 const VERSAO = 4;
 // raio: tamanho do círculo da caça (spec 09); só entra no texto depois que o jogador mexe nele.
 // É opcional e não muda a versão: os salvos de antes valem, e quem não o conhece ignora.
-// skills: nomes das aprendidas; também opcional, só entra depois da primeira escolha (spec 16).
+// skills: nomes das aprendidas; também opcional, só entra depois da primeira escolha (spec 16). melhorias: os ids das pegas, igual (spec 22).
 // itens, equipado e chao também são opcionais: entram no texto depois da primeira peça. Os números da base não são gravados.
-export function textoDoSalvo(progresso, pocoes, raio, itens, chao, skills) {
+export function textoDoSalvo(progresso, pocoes, raio, itens, chao, skills, melhorias) {
   const pecas = itens?.achados.length ? { itens: itens.achados, equipado: itens.equipado } : {};
-  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, skills: skills?.length ? skills : undefined, ...pecas, chao: chao?.length ? chao : undefined });
+  return JSON.stringify({ versao: VERSAO, ...progresso, pocoes, raio: raio ?? undefined, skills: skills?.length ? skills : undefined, melhorias: melhorias?.length ? melhorias : undefined, ...pecas, chao: chao?.length ? chao : undefined });
 }
 
 // As skills do texto que podem existir: nome conhecido, sem repetir e até as escolhas do nível. demais: true se saiu alguma.
@@ -85,8 +87,15 @@ function leSkills(cfg, nivel, v = []) {
   return { skills: vale, demais: vale.length !== v?.length };
 }
 
+// As melhorias do texto que podem existir: id conhecido, sem repetir, de skill que ele tem e até os pontos do nível
+function leMelhorias(cfg, nivel, skills, v = []) {
+  const { melhorias: todas } = cfg.skills;
+  const vale = Array.isArray(v) ? [...new Set(v)].filter((id) => typeof id === 'string' && Object.hasOwn(todas, id) && skills.includes(todas[id].skill)).slice(0, pontosDeSkill(cfg, nivel)) : [];
+  return { melhorias: vale, sobraram: vale.length !== v?.length };
+}
+
 // Devolve { progresso, pocoes } (com antigo: a versão, se não é a de hoje; raio se havia um que serve; itens e chao se há peça;
-// skills se há alguma; descartou, descartouSkills e descartouArvore: true se alguma peça, skill ou ponto do texto não valia), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
+// skills e melhorias se há alguma; descartou, descartouSkills, descartouMelhorias e descartouArvore: true se alguma peça, skill, melhoria ou ponto do texto não valia), ou null se não há salvo ou se qualquer valor não pode existir no jogo.
 export function leSalvo(cfg, texto) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
@@ -104,10 +113,12 @@ export function leSalvo(cfg, texto) {
   const { min, max } = cfg.circulo;      // raio estranho não derruba o progresso: vale o tamanho inicial
   const { itens, chao, descartou } = leItens(cfg, d.nivel, d);      // peça que não vale também não derruba o progresso
   const { skills, demais } = leSkills(cfg, d.nivel, d.skills);      // nem skill que não poderia existir
+  const { melhorias, sobraram } = leMelhorias(cfg, d.nivel, skills, d.melhorias);
   return {
     progresso, pocoes: d.pocoes, ...(antigo && { antigo }), ...(inteiro(d.raio, min, max) && { raio: d.raio }),
     ...(itens.achados.length && { itens }), ...(chao.length && { chao }), ...(descartou && { descartou }),
     ...(skills.length && { skills }), ...(demais && { descartouSkills: true }),
+    ...(melhorias.length && { melhorias }), ...(sobraram && { descartouMelhorias: true }),
     ...(escrita.descartou && { descartouArvore: true }),
   };
 }

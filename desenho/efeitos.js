@@ -1,8 +1,10 @@
 // Efeitos das skills em blocos (spec 16): anéis no chão, a volta do corpo, a casca do Bastião e o bloco do atordoado.
 import * as THREE from 'three';
+import { melhoria } from '../regras/efeitos.js';
 import { raioDa } from '../regras/skills.js';
 
 const ANEIS = { giro: { cor: 0x6ceeff, dura: 0.46 }, abalo: { cor: 0xffc84a, dura: 0.53 } };
+const CORTE = 0xff5a3c;                  // o Giro com a Limalha viva
 const VOLTA = 0.32;                      // segundos da volta do corpo no Giro
 
 export function criaEfeitos({ grupo, mundo }) {
@@ -18,7 +20,7 @@ export function criaEfeitos({ grupo, mundo }) {
     malha.visible = false;
     porCima.renderOrder = 3;
     grupo.add(malha);
-    return [nome, { malha, aro, porCima, disco, dura, t: dura }];
+    return [nome, { malha, aro, porCima, disco, cor, dura, raio: 1, t: dura }];
   }));
 
   const casca = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), plano({ color: 0xffa53a, side: THREE.FrontSide }));
@@ -27,7 +29,7 @@ export function criaEfeitos({ grupo, mundo }) {
   casca.renderOrder = 4;
   grupo.add(casca);
 
-  // a barreira da árvore (spec 19): casca azul-clara, mais justa que a do Bastião
+  // a barreira (spec 19): casca azul-clara, mais justa que a do Bastião
   const barreira = new THREE.Mesh(casca.geometry, plano({ color: 0x9fd4ff, side: THREE.FrontSide }));
   barreira.scale.set(0.74, 1.06, 0.74);
   barreira.visible = false;
@@ -47,8 +49,11 @@ export function criaEfeitos({ grupo, mundo }) {
     usou(nome) {
       if (nome === 'giro') girando = 0;
       if (!aneis[nome]) return;
-      aneis[nome].t = 0;
-      aneis[nome].malha.position.set(heroi.x, 0.07, heroi.z);
+      const a = aneis[nome], vermelho = nome === 'giro' && melhoria(mundo, 'limalha');
+      Object.assign(a, { t: 0, raio: raioDa(mundo, nome) });
+      a.malha.position.set(heroi.x, 0.07, heroi.z);
+      // o disco de dentro avermelha; a borda fica na cor da skill
+      a.disco.material.color.set(vermelho ? CORTE : a.cor);
     },
     // quanto somar ao rumo do corpo neste quadro
     volta: () => (girando < VOLTA ? Math.PI * 2 * (girando / VOLTA) : 0),
@@ -56,11 +61,11 @@ export function criaEfeitos({ grupo, mundo }) {
     desenha(dt, x, z, onde) {
       relogio += dt;
       girando = Math.min(VOLTA, girando + dt);
-      for (const [nome, a] of Object.entries(aneis)) {
+      for (const a of Object.values(aneis)) {
         a.t = Math.min(a.dura, a.t + dt);
         const p = a.t / a.dura, abriu = 1 - (1 - p) ** 3;
         a.malha.visible = p < 1;
-        a.malha.scale.setScalar(Math.max(0.01, raioDa(mundo, nome) * abriu));
+        a.malha.scale.setScalar(Math.max(0.01, a.raio * abriu));
         a.aro.material.opacity = 0.95 * (1 - p * p);
         a.porCima.material.opacity = 0.3 * (1 - p * p);
         a.disco.material.opacity = 0.28 * (1 - p);

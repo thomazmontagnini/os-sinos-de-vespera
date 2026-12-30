@@ -8,7 +8,7 @@ export function criaEntrada(tela, acoes) {
   let espaco = false, apertou = false, bebeu = false, skills = [];
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // com a árvore aberta, andar, bater, skill, corrida e teste não chegam ao jogo; as setas e o Espaço são dela
+    // com uma das duas árvores aberta, andar, bater, skill, corrida e teste não chegam ao jogo; as setas e o Espaço são dela
     if (acoes.naArvore() && (ANDAR[e.code] || SKILLS[e.code] || ['Space', 'KeyZ', 'KeyB'].includes(e.code))) return;
     if (ANDAR[e.code]) { apertadas.add(e.code); e.preventDefault(); return; }
     // o preventDefault impede rolar a página e "clicar" no botão focado
@@ -48,7 +48,7 @@ export function criaEntrada(tela, acoes) {
   tela.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => {
     if (e.ctrlKey) return;
-    if (e.target.closest?.('#mochila, #arvore')) return;      // ali o scroll rola a lista, ou aproxima a árvore
+    if (e.target.closest?.('#mochila, #arvore, #skills')) return;      // ali o scroll rola a lista, ou aproxima a árvore
     e.preventDefault();
     acoes.rola(e.deltaY * (e.deltaMode === 1 ? 33 : 1));
   }, { passive: false });

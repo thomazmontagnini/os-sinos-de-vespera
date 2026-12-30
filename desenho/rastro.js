@@ -13,10 +13,12 @@ export function criaRastro(cfg) {
   const malha = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb4bec8, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   malha.frustumCulled = false;
   malha.visible = false;
-  let passou = [];
+  let passou = [], vezes = 1;
   const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
   return {
     malha,
+    // o da skill com corte é avermelhado e mais forte
+    corta(sim) { malha.material.color.set(sim ? 0xff4a32 : 0xb4bec8); vezes = sim ? 2 : 1; },
     limpa() { passou = []; malha.visible = false; },
     // corta: a lâmina está no trecho rápido do golpe
     atualiza(dt, espada, corta) {
@@ -37,7 +39,7 @@ export function criaRastro(cfg) {
       for (let i = 0; i < n - 1; i++) for (let s = 0; s < PARTES + (i === n - 2); s++, l++) {
         const u = s / PARTES, a = passou[Math.max(0, i - 1)].v, b = passou[i].v, c = passou[i + 1].v, d = passou[Math.min(n - 1, i + 2)].v;
         for (let k = 0; k < 6; k++) pos[l * 6 + k] = cr(a[k], b[k], c[k], d[k], u);
-        const idade = passou[i].idade + (passou[i + 1].idade - passou[i].idade) * u, forca = cfg.forca * (1 - idade / cfg.dura) ** 1.5 * (i + u < n - 1 ? 1 : 0);
+        const idade = passou[i].idade + (passou[i + 1].idade - passou[i].idade) * u, forca = vezes * cfg.forca * (1 - idade / cfg.dura) ** 1.5 * (i + u < n - 1 ? 1 : 0);
         cor[l * 8 + 3] = 0;               // some para o lado da mão
         cor[l * 8 + 7] = forca;
       }

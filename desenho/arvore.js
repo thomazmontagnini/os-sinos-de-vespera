@@ -19,24 +19,16 @@ const DA = {
   D: (q, n) => `+${pct(n * q.destreza)} de velocidade de ataque`,
   I: (q, n) => `+${n * q.inteligencia} na potência das skills`,
 };
-// o que cada ponto faz, com os números do config. P: a potência de agora; cfg: para os números de sempre das skills
+// o que cada ponto faz, com os números do config. P: a potência de agora
 const EFEITO = {
   cES1S: (n) => `+${n.vida} de vida.`,
-  cES1D: (n) => `Quando o Abalo acerta, o próximo golpe que você receber em até ${n.ate} s tira ${pct(n.menos)} menos.`,
-  cES1E: (n) => `Ao usar o Bastião, você anda ${pct(n.mais)} mais rápido por ${n.dura} s.`,
-  cES1P: (n, P) => `Quando o Giro acerta, você ganha por ${n.dura} s uma barreira de ${pct(n.parte)} da potência (agora ${arredonda(P * n.parte)}), gasta antes da vida.`,
-  cES1B: (n, P, cfg) => `O Giro alcança ${virgula(n.raio)} m, em vez de ${virgula(cfg.skills.lista.giro.raio)} m, e quem ele acerta anda ${pct(n.lento)} mais devagar por ${n.dura} s.`,
   cES1A: (n) => `Toda barreira sua dura ${n.mais} s a mais.`,
   cES1T: (n, P) => `Se um golpe deixar você vivo com menos de ${pct(n.abaixo)} da vida, recupera ${pct(n.parte)} da potência (agora ${arredonda(P * n.parte)}). No máximo uma vez a cada ${n.espera} s.`,
   cES2S: (n) => `Cada terceiro golpe normal seguido no mesmo alvo bate ${pct(n.mais)} mais, e o próximo golpe que você receber em até ${n.ate} s tira ${pct(n.menos)} menos.`,
-  cES2D: (n) => `Quando o Abalo acerta, os ${n.golpes} golpes normais seguintes, em até ${n.ate} s, batem ${pct(n.mais)} mais.`,
-  cES2E: (n) => `Ao usar o Bastião, você ataca ${pct(n.mais)} mais rápido por ${n.dura} s.`,
-  cES2P: (n) => `O Giro deixa um corte que tira ${pct(n.parte)} do seu dano por segundo, por ${n.dura} s. De novo, só renova.`,
-  cES2B: (n) => `O Giro que acerta um único bicho bate mais ${pct(n.mais)} do seu dano.`,
   cES2A: (n) => `O terceiro golpe do Esgrimista da Forja também tira ${virgula(n.tira)} s da recarga do Abalo, no máximo uma vez a cada ${n.espera} s.`,
 };
-// sem isto o efeito fica guardado: uma skill, ou outro ponto
-const PRECISA = { cES1D: 'abalo', cES1E: 'bastiao', cES1P: 'giro', cES1B: 'giro', cES2D: 'abalo', cES2E: 'bastiao', cES2P: 'giro', cES2B: 'giro', cES1A: 'cES1P', cES2A: 'cES2S' };
+// sem isto o efeito fica guardado: uma melhoria da árvore de skills, ou outro ponto
+const PRECISA = { cES1A: 'amparo', cES2A: 'cES2S' };
 
 // o que um bônus provisório dá, por escrito. da: o de bonusDe (regras/arvore.js)
 const BONUS = { danoPct: 'de dano', vidaPct: 'de vida', ritmoPct: 'de velocidade de ataque', potenciaPct: 'de potência das skills' };
@@ -330,13 +322,13 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     if (n.tipo === 'classe') return `<p class="tit">Aqui começa o ${n.nome}</p>`;
     if (n.tipo === 'bonus') {
       const { da, provisorio } = bonusDe(cfg, n.id);
-      return `<h3>${n.nome}</h3><p class="fraco">${n.fonte}</p>${provisorio ? `<p>${escrito(da)}</p><p class="ainda">Efeito próprio, em breve: ${n.ef}</p>` : `<p>${n.ef}</p>`}`;
+      return `<h3>${n.nome}</h3><p class="fraco">${n.fonte}</p>${provisorio ? `<p>${escrito(da)}</p>${n.ef ? `<p class="ainda">Efeito próprio, em breve: ${n.ef}</p>` : ''}` : `<p>${n.ef}</p>`}`;
     }
     if (n.tipo === 'comeco') return '<p class="tit">Guerreiro</p><p class="fraco">Seu caminho começa aqui. Não custa ponto.</p>';
-    const pede = PRECISA[n.id], skill = cfg.skills.lista[pede];
-    const aviso = skill ? !mundo.skills.includes(pede) && `Precisa do ${skill.nome}. Até você escolher essa skill, o efeito fica guardado.`
+    const pede = PRECISA[n.id], daSkill = cfg.skills.melhorias[pede];
+    const aviso = daSkill ? !mundo.melhorias.includes(pede) && `Precisa do ${daSkill.nome}, uma melhoria da árvore de skills (K). Até você pegar, o efeito fica guardado.`
       : pede && !pego(tem(), pede) && `Precisa do ponto ${PONTOS[pede].nome}.`;
-    return `<h3>${n.nome}</h3><p>${EFEITO[n.id](cfg.arvore.nos[n.id], potencia(mundo), cfg)}</p>${aviso ? `<p class="falta">${aviso}</p>` : ''}`;
+    return `<h3>${n.nome}</h3><p>${EFEITO[n.id](cfg.arvore.nos[n.id], potencia(mundo))}</p>${aviso ? `<p class="falta">${aviso}</p>` : ''}`;
   }
   const atributo = (k, nome) => `<div><i style="background:${COR[k]}"></i><span>${nome}<small>${deAtributo(k)[1]}</small></span></div>`;
   const asTres = () => `<p class="tit">+${cfg.arvore.cada} de ${NOME.F}, ${NOME.D} ou ${NOME.I}</p><div class="atributos">${Object.keys(ATRIBUTOS).map((k) => atributo(k, NOME[k])).join('')}</div>`;
@@ -570,7 +562,7 @@ export function criaArvore({ mundo, cfg, pega, troca, tira, esvazia, recomeca, a
     // a cada quadro. A vida muda sempre; o resto só quando algo de que depende mudou
     mostra(dt) {
       if (caixa.hidden) return;
-      const { nivel, arvore } = mundo.progresso, agora = [nivel, JSON.stringify(arvore), mundo.skills, heroi.dano, heroi.poder].join();
+      const { nivel, arvore } = mundo.progresso, agora = [nivel, JSON.stringify(arvore), mundo.melhorias, heroi.dano, heroi.poder].join();
       escreve(linhas.vida, heroi.morto ? 'caído' : `${heroi.vida}/${heroi.vidaMax}`);
       if (agora !== vista) { vista = agora; mostraResumo(); preenche(); }
       if (voo) {
