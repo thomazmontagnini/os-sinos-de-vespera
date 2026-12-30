@@ -5,7 +5,7 @@ export const ATRIBUTOS = { F: 'forca', D: 'destreza', I: 'inteligencia' };
 export const COMECO = 'gES';
 const SUGERIDO = 'F';                    // o atributo de quem está do lado do Guerreiro
 
-// Posições e curvas do esboço aprovado. tipo: 'comeco', 'atributo', 'efeito' ou 'breve' (aparece, mas não se pega nem atravessa)
+// Só passivas. Posições do esboço aprovado, com os ramos em losango para nenhuma linha cruzar outra. tipo: 'comeco', 'atributo', 'efeito' ou 'breve' (aparece, mas não se pega nem atravessa)
 export const PONTOS = {};
 const poe = (tipo, lista) => { for (const [id, x, y, nome] of lista) PONTOS[id] = { id, x, y, tipo, ...(nome && { nome }) }; };
 poe('comeco', [[COMECO, 2, 543, 'Guerreiro']]);
@@ -14,13 +14,13 @@ poe('atributo', [
   ['m10', 435, 1622], ['m11', 230, 1750], ['m12', 0, 1766], ['m13', -230, 1750], ['m14', -435, 1622],
 ]);
 poe('efeito', [
-  ['cES1S', 264, 1126, 'Guarda da Ponte'], ['cES1D', 365, 1180, 'Ombro de pedra'], ['cES1E', 198, 1219, 'Bagagem leve'], ['cES1A', 309, 1318, 'Escudo da Várzea'],
-  ['cES1P', 439, 1417, 'Giro de amparo'], ['cES1B', 237, 1465, 'Praça aberta'], ['cES1T', 337, 1437, 'Rebites'],
-  ['cES2S', -264, 1126, 'Esgrimista da Forja'], ['cES2D', -198, 1219, 'Fio da têmpera'], ['cES2E', -365, 1180, 'Tempo de bigorna'],
-  ['cES2A', -309, 1318, 'Lâmina do Rebate'], ['cES2P', -237, 1465, 'Limalha viva'], ['cES2B', -439, 1417, 'Círculo de duelo'],
+  ['cES1S', 280, 1126, 'Guarda da Ponte'], ['cES1D', 392, 1230, 'Ombro de pedra'], ['cES1E', 168, 1230, 'Bagagem leve'], ['cES1A', 280, 1340, 'Escudo da Várzea'],
+  ['cES1P', 405, 1440, 'Giro de amparo'], ['cES1B', 155, 1440, 'Praça aberta'], ['cES1T', 280, 1510, 'Rebites'],
+  ['cES2S', -280, 1126, 'Esgrimista da Forja'], ['cES2D', -168, 1230, 'Fio da têmpera'], ['cES2E', -392, 1230, 'Tempo de bigorna'],
+  ['cES2A', -280, 1340, 'Lâmina do Rebate'], ['cES2P', -155, 1440, 'Limalha viva'], ['cES2B', -405, 1440, 'Círculo de duelo'],
 ]);
 poe('breve', [
-  ['cES1X', 452, 1289], ['cES1Y', 168, 1355], ['cES1U', 360, 1536], ['cES2X', -168, 1355], ['cES2Y', -452, 1289], ['cES2U', -360, 1536], ['cES2T', -337, 1437],
+  ['cES2T', -280, 1510],
 ]);
 // só estes entram em conta; o começo já é do herói
 export const ABERTOS = Object.values(PONTOS).filter((p) => p.tipo === 'atributo' || p.tipo === 'efeito').map((p) => p.id);
@@ -31,8 +31,8 @@ export const LIGACOES = [
   ['gES', 'sES-1', -0.12], ['sES-1', 'sES-1b', -0.1], ['sES-1b', 'i5', -0.08], ['gES', 'sES1', 0.12], ['sES1', 'sES1b', 0.1], ['sES1b', 'i7', 0.08],
   ['i5', 'i6', 0.07], ['i6', 'i7', 0.07], ['m10', 'm11', 0.05], ['m11', 'm12', 0.05], ['m12', 'm13', 0.05], ['m13', 'm14', 0.05],
   ['cES1S', 'i5', 0.04], ['cES1P', 'm10', 0.1], ['cES1B', 'm11', -0.1], ['cES2S', 'i7', 0.04], ['cES2P', 'm13', 0.1], ['cES2B', 'm14', -0.1],
-  // provisórias: valem enquanto os pontos apagados do meio de cada ramo não abrem
-  ...[1, 2].flatMap((r) => [['S', 'D', 0.15], ['S', 'E', -0.15], ['D', 'P', 0], ['E', 'B', 0], ['D', 'A', 0], ['E', 'A', 0]].map(([a, b, c]) => [`cES${r}${a}`, `cES${r}${b}`, c])),
+  // cada ramo é um losango: o primeiro ponto abre em dois, que se juntam no do meio e descem cada um para a estrada
+  ...[1, 2].flatMap((r) => [['S', 'D', 0.1], ['S', 'E', -0.1], ['D', 'P', -0.05], ['E', 'B', 0.05], ['D', 'A', 0.1], ['E', 'A', -0.1]].map(([a, b, c]) => [`cES${r}${a}`, `cES${r}${b}`, c])),
   ['cES1A', 'cES1T', 0],
 ];
 const VIZINHOS = Object.fromEntries(Object.keys(PONTOS).map((id) => [id, []]));
