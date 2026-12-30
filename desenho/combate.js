@@ -123,7 +123,7 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
 
   const rastro = criaRastro(cfg.golpe.rastro), { armado } = boneco, { contato } = cfg.combate.heroi;
   grupo.add(rastro.malha);
-  const efeitos = criaEfeitos({ grupo, mundo, cfg });
+  const efeitos = criaEfeitos({ grupo, mundo });
   let daSkill = false;                                           // o gesto na tela é o de uma skill: o golpe normal não mexe nele
 
   let numeros = [];
@@ -161,11 +161,12 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     } else if (e.tipo === 'dano') {
       const quem = e.quem === 'heroi' ? heroi : lobos[e.quem];
       quem.pisca = v.piscar;
-      if (quem !== heroi) {                                     // cede para longe do herói
+      if (quem !== heroi && !e.corte) {                         // cede para longe do herói
         const dx = e.x - mundo.heroi.x, dz = e.z - mundo.heroi.z, d = Math.hypot(dx, dz) || 1;
         Object.assign(quem, { recuo: 0, rx: dx / d, rz: dz / d });
       }
-      numero(e.valor, e.quem === 'heroi' ? 'ferido' : 'golpe', e.x, e.z, e.quem === 'heroi' ? 2.3 : 1.3 + vooDe(mundo.lobos[e.quem]));
+      if (e.barrado) numero(`(${e.barrado})`, 'barrado', e.x, e.z, 2.3);      // o que a barreira segurou
+      if (e.valor) numero(e.valor, e.quem === 'heroi' ? 'ferido' : e.forte ? 'golpe forte' : e.corte ? 'corte' : 'golpe', e.x, e.z, e.quem === 'heroi' ? 2.3 : 1.3 + vooDe(mundo.lobos[e.quem]));
     } else if (e.tipo === 'cura') {
       numero(`+${e.valor}`, e.repouso ? 'cura repouso' : 'cura', e.x, e.z, 2.5);
     } else if (e.tipo === 'ganho') {

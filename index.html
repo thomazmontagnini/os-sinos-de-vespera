@@ -12,7 +12,7 @@
   .rodape { position: fixed; left: 0; right: 0; bottom: 0; background: #000a; }
   .barra, .progresso { display: flex; gap: 12px; align-items: center; padding: 8px 12px; }
   .progresso { padding-bottom: 0; }
-  .progresso, #painel, #mochila, #skills, #icones, #aviso { font-variant-numeric: lining-nums; }
+  .progresso, #mochila, #skills, #icones, #aviso { font-variant-numeric: lining-nums; }
   .progresso span, .progresso button { white-space: nowrap; }
   #nivel { font-weight: bold; color: #ecdcb0; min-width: 4.5em; }
   #trilho { position: relative; flex: 1; min-width: 80px; height: 18px; background: #0b0d10; border: 1px solid #927a48; }
@@ -30,26 +30,68 @@
   #circulo button { padding: 4px 10px; font-weight: bold; }
   #circulo button:disabled { opacity: 0.35; cursor: default; }
   #sem-salvar { color: #ff8d7a; }
-  #botao-painel { min-width: 9em; }
+  #botao-arvore { min-width: 8em; }
   #botao-mochila[data-melhor="true"] { color: #0f1a0c; background: #8fcf6a; border-color: #d4f5b8; font-weight: bold; }
-  :is(#botao-painel, #botao-skills)[data-livres="true"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
+  :is(#botao-arvore, #botao-skills)[data-livres="true"] { color: #1d1400; background: #e0b84a; border-color: #ffe7a0; font-weight: bold; }
   #aviso { position: fixed; top: 16%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: bold; color: #ffe08a; text-shadow: 0 0 8px #000, 0 2px 4px #000; pointer-events: none; }
   #morte { position: fixed; top: 20%; left: 50%; transform: translateX(-50%); padding: 10px 28px 12px; background: #0b0d10d9; border: 1px solid #c8452f; text-align: center; white-space: nowrap; pointer-events: none; font-variant-numeric: lining-nums; }
   #morte b { display: block; font-size: 38px; line-height: 1.15; color: #ff9a86; }
   #morte span { display: block; font-size: 21px; color: #f3e7c4; }
   #morte small { display: block; font-size: 17px; color: #d8d0bc; }
   #mortes { color: #ff9a86; white-space: nowrap; font-variant-numeric: lining-nums; }
-  #painel { position: fixed; top: 12px; right: 12px; width: 290px; background: #000d; border: 1px solid #927a48; padding: 10px 14px; }
-  #painel h2 { margin: 0; font-size: 18px; color: #ecdcb0; }
-  #painel .topo, #painel .linha { display: flex; align-items: center; gap: 10px; }
-  #painel .topo { justify-content: space-between; }
-  #painel .linha { padding: 7px 0; border-top: 1px solid #4a4030; }
-  #painel .linha div { flex: 1; }
-  #painel small { display: block; color: #b5ab94; }
-  #painel b { min-width: 1.8em; text-align: right; font-size: 17px; }
-  #painel button:disabled { opacity: 0.35; cursor: default; }
-  #painel .fim { padding-top: 9px; border-top: 1px solid #4a4030; }
-  #painel .perigo { border-color: #c8452f; color: #ffb3a6; }
+  /* árvore (spec 19): cobre a tela toda, por cima de tudo */
+  #arvore { position: fixed; inset: 0; z-index: 10; background: #070808; color: #e6dfd0; font-variant-numeric: lining-nums; }
+  #arvore-mapa { width: 100%; height: 100%; cursor: grab; outline: none; }
+  #arvore-mapa.alvo { cursor: pointer; }
+  #arvore-mapa.arrasta { cursor: grabbing; }
+  #arvore p, #arvore h2, #arvore h3 { margin: 0; }
+  #arvore button { min-height: 38px; }
+  #arvore button:disabled { opacity: 0.45; cursor: not-allowed; }
+  #arvore button:hover:not(:disabled) { background: #2e2618; }
+  #arvore button:focus-visible { outline: 2px solid #ffd79a; outline-offset: -2px; }
+  #arvore .placa { position: absolute; box-sizing: border-box; background: #101213f2; border: 1px solid #6b4f2c; box-shadow: 0 0 0 3px #0a0a0a, 0 0 0 4px #3b342a, 0 10px 30px #000; }
+  #resumo { left: 16px; bottom: 16px; width: 252px; padding: 10px 14px 12px; }
+  #resumo h2 { font-size: 20px; color: #ecdcb0; }
+  #resumo .topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #resumo .livres { padding: 2px 0 8px; font-size: 17px; color: #a7a294; }
+  #resumo .livres.tem { color: #ffd79a; font-weight: bold; }
+  #resumo dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; padding: 8px 0; border-top: 1px solid #3b342a; }
+  #resumo dl div { display: contents; }
+  #resumo dt { color: #b5ab94; }
+  #resumo dd { margin: 0; text-align: right; font-weight: bold; }
+  #resumo .fim { padding: 0 0 8px; color: #ffe08a; }
+  #resumo .acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+  #resumo .acoes button { padding: 4px 9px; }
+  #arvore .perigo { border-color: #c8452f; color: #ffb3a6; }
+  #fecha-arvore { position: absolute; right: 16px; top: 16px; }
+  #arvore .zoom { right: 16px; bottom: 16px; display: flex; }
+  #arvore .zoom button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 17px; }
+  #ficha { left: 0; top: 0; z-index: 1; width: 246px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 10px 12px 12px; font-size: 15px; }
+  #ficha.larga { width: 296px; }
+  #ficha > * + * { margin-top: 8px !important; }
+  #ficha h3 { padding-right: 32px; font-size: 19px; color: #ecdcb0; }
+  #ficha .tit { margin-top: 0 !important; padding-right: 32px; font-weight: bold; }
+  #ficha h3 { margin-top: 0 !important; }
+  #ficha .fraco { color: #a7a294; font-size: 14px; }
+  #ficha .falta { color: #ffb36b; }
+  #ficha .atributos { display: grid; gap: 5px; }
+  #ficha .atributos button { display: flex; align-items: center; gap: 10px; padding: 4px 10px; text-align: left; font-weight: bold; }
+  #ficha .atributos small { display: block; font-weight: normal; font-size: 13px; line-height: 1.2; color: #b5ab94; }
+  #ficha .atributos i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+  #ficha [aria-pressed="true"] { background: #4a3d24; border-color: #ffd79a; }
+  #ficha .forte { width: 100%; color: #130d05; background: #c08d4c; border-color: #ffd79a; font-weight: bold; }
+  #arvore #ficha .forte:hover:not(:disabled) { background: #d6a462; }
+  #ficha .tira { padding: 0 2px; border: 0; background: none; color: #c9c0aa; text-align: left; text-decoration: underline; line-height: 1.2; }
+  #ficha .fecha { position: absolute; right: 0; top: 0; width: 40px; padding: 0; border: 0; background: none; font-size: 22px; }
+  @media (max-width: 699px) {
+    #resumo { left: 8px; right: 8px; top: 8px; bottom: auto; width: auto; padding: 8px 10px; }
+    #resumo .topo { padding-right: 104px; }
+    #resumo .livres { padding: 0 0 4px; }
+    #resumo dl { grid-template-columns: repeat(3, 1fr); gap: 4px 12px; padding: 6px 0; }
+    #resumo dl div { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; }
+    #arvore .zoom { right: 8px; bottom: 8px; }
+    #fecha-arvore { z-index: 1; }
+  }
   #skills { position: fixed; top: 12px; right: 12px; box-sizing: border-box; width: 320px; background: #000d; border: 1px solid #927a48; padding: 10px 14px; }
   #skills h2 { margin: 0; font-size: 18px; color: #ecdcb0; }
   #skills p { margin: 6px 0; color: #ffe08a; }
@@ -135,6 +177,9 @@
   #numeros .golpe { color: #fff1c4; }
   #numeros .ferido { color: #ff6a55; }
   #numeros .cura { color: #7df08a; }
+  #numeros .forte { color: #ffc23a; font-size: 28px; }
+  #numeros .corte { color: #ff9d7a; font-size: 17px; }
+  #numeros .barrado { color: #a9d8ff; }
   #vida { min-width: 7.5em; }
   #vida.alerta { color: #fff0c0; background: #c22416; }
   #botao-caca { min-width: 13em; }
@@ -177,18 +222,27 @@
   <div id="lugares"></div>
   <div id="detalhe"></div>
 </div>
-<div id="painel" hidden>
-  <div class="topo"><h2>Evoluir</h2><button id="fecha-painel">Fechar (P)</button></div>
-  <p id="livres"></p>
-  <div class="linha" data-atributo="forca"><div>Força<small></small></div><b></b><button>+1</button></div>
-  <div class="linha" data-atributo="agilidade"><div>Agilidade<small></small></div><b></b><button>+1</button></div>
-  <div class="linha" data-atributo="vitalidade"><div>Vitalidade<small></small></div><b></b><button>+1</button></div>
-  <div class="linha"><div>Inteligência<small>Ainda não tem uso.</small></div></div>
-  <div class="fim">
-    <button id="recomecar">Recomeçar do zero</button>
-    <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos, skills e itens? Não dá para desfazer.<br>
-      <button id="confirma-sim" class="perigo">Apagar tudo</button> <button id="confirma-nao">Cancelar</button></div>
-  </div>
+<div id="arvore" role="dialog" aria-label="Árvore de Véspera" hidden>
+  <canvas id="arvore-mapa" tabindex="0" aria-label="Mapa da árvore. Arraste para andar, role para aproximar, clique num ponto. Pelas setas, vai de ponto em ponto."></canvas>
+  <section id="resumo" class="placa" aria-label="Seu herói">
+    <div class="topo"><h2>Guerreiro</h2><span data-numero="nivel"></span></div>
+    <p class="livres" data-numero="livres"></p>
+    <dl>
+      <div><dt>Força</dt><dd data-numero="forca"></dd></div>
+      <div><dt>Destreza</dt><dd data-numero="destreza"></dd></div>
+      <div><dt>Inteligência</dt><dd data-numero="inteligencia"></dd></div>
+      <div><dt>Vida</dt><dd data-numero="vida"></dd></div>
+      <div><dt>Dano</dt><dd data-numero="dano"></dd></div>
+      <div><dt>Potência</dt><dd data-numero="potencia"></dd></div>
+    </dl>
+    <p class="fim" data-numero="fim" hidden>Você pegou tudo o que está aberto. O resto ainda está na névoa; os pontos que sobram ficam guardados.</p>
+    <div class="acoes"><button id="devolver">Devolver tudo</button><button id="recomecar">Recomeçar do zero</button></div>
+    <div id="confirma" hidden>Apagar nível, moedas, materiais, pontos, skills e itens? Não dá para desfazer.
+      <div class="acoes"><button id="confirma-sim" class="perigo">Apagar tudo</button><button id="confirma-nao">Cancelar</button></div></div>
+  </section>
+  <button id="fecha-arvore">Fechar (P)</button>
+  <div class="placa zoom"><button id="arvore-mais" aria-label="Aproximar">+</button><button id="arvore-menos" aria-label="Afastar">−</button><button id="arvore-tudo">Ver tudo</button></div>
+  <aside id="ficha" class="placa" aria-live="polite" hidden></aside>
 </div>
 <div id="skills" hidden>
   <div class="topo"><h2>Skills</h2><button id="fecha-skills">Fechar (K)</button></div>
@@ -207,7 +261,7 @@
   <span id="sem-salvar" hidden>Não consigo salvar neste navegador</span>
   <button id="botao-skills" tabindex="-1" data-livres="false">Skills (K)</button>
   <button id="botao-mochila" tabindex="-1" data-melhor="false">Mochila (I)</button>
-  <button id="botao-painel" tabindex="-1" data-livres="false">Evoluir (P)</button>
+  <button id="botao-arvore" tabindex="-1" data-livres="false">Árvore (P)</button>
 </div>
 <div class="barra">
   <span>Clique anda/ataca · WASD · Espaço bate · Z corre · Scroll zoom · Tab ou M: mapa</span>

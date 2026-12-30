@@ -46,7 +46,7 @@ export function criaArmado({ objeto, mixer, armas, base, estados, ajuste, duraca
   }
 
   let atual = null, tempo = 0, trava = 0, atraso = 0, firme = 1, ritmo = 1;
-  // tempo, trava e atraso contam no tempo do clipe; ritmo: quanto a Agilidade acelera o golpe e a recolhida
+  // tempo, trava e atraso contam no tempo do clipe; ritmo: quanto a Destreza acelera o golpe e a recolhida
   const comeca = (nome) => { atual = nome; tempo = trava = atraso = 0; };
   const perto = (rapidez, dt) => 1 - Math.exp(-dt * rapidez);
 

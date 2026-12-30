@@ -10,7 +10,7 @@ const cria = (tag, classe = '', texto = '') => Object.assign(document.createElem
 const NOME = { arma: 'Arma', maos: 'Mãos', peito: 'Peito', acessorio: 'Acessório', botas: 'Botas' };
 const LINHAS = [['dano', 'Dano por golpe', 0], ['golpes', 'Golpes por segundo', 2], ['dps', 'Dano por segundo', 1], ['vida', 'Vida máxima', 0], ['cura', 'Vida por abate', 0], ['corrida', 'Corrida (metros por segundo)', 2]];
 const ATRIBUTO = { dano: 'de dano', cadencia: '% de velocidade de ataque', vida: 'de vida', curaAbate: 'de vida por abate', movimento: '% de movimento' };
-const DE_SEMPRE = 'espada e escudo de sempre';      // a arma que o Tanker já segura não é item
+const DE_SEMPRE = 'espada e escudo de sempre';      // a arma que o Guerreiro já segura não é item
 const AVISO = { cheia: 'Mochila cheia', semAlvo: 'Nenhum inimigo ao alcance' };      // por tipo de evento; semAlvo é do Abalo
 const SINAL = { Melhor: '▲', Pior: '▼', Troca: '◆', Igual: '=' };
 
@@ -169,8 +169,8 @@ export function criaMochila({ mundo, cfg, equipa, tira, jogaFora }) {
         return true;
       });
       // só refaz a tela quando algo de que ela depende mudou
-      const { nivel, forca, agilidade, vitalidade } = mundo.progresso, { achados, equipado } = mundo.itens;
-      const agora = [nivel, forca, agilidade, vitalidade, ...achados.map((p) => p.uid), '|', ...ESPACOS.map((e) => equipado[e])].join();
+      const { nivel, arvore } = mundo.progresso, { achados, equipado } = mundo.itens;
+      const agora = [nivel, JSON.stringify(arvore), ...achados.map((p) => p.uid), '|', ...ESPACOS.map((e) => equipado[e])].join();
       if (agora !== vista) { vista = agora; preenche(); }
     },
   };

@@ -1,10 +1,11 @@
 // Efeitos das skills em blocos (spec 16): anéis no chão, a volta do corpo, a casca do Bastião e o bloco do atordoado.
 import * as THREE from 'three';
+import { raioDa } from '../regras/skills.js';
 
 const ANEIS = { giro: { cor: 0x6ceeff, dura: 0.46 }, abalo: { cor: 0xffc84a, dura: 0.53 } };
 const VOLTA = 0.32;                      // segundos da volta do corpo no Giro
 
-export function criaEfeitos({ grupo, mundo, cfg }) {
+export function criaEfeitos({ grupo, mundo }) {
   const { heroi } = mundo, plano = (extra) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, ...extra });
 
   const aneis = Object.fromEntries(Object.entries(ANEIS).map(([nome, { cor, dura }]) => {
@@ -25,6 +26,13 @@ export function criaEfeitos({ grupo, mundo, cfg }) {
   casca.visible = false;
   casca.renderOrder = 4;
   grupo.add(casca);
+
+  // a barreira da árvore (spec 19): casca azul-clara, mais justa que a do Bastião
+  const barreira = new THREE.Mesh(casca.geometry, plano({ color: 0x9fd4ff, side: THREE.FrontSide }));
+  barreira.scale.set(0.74, 1.06, 0.74);
+  barreira.visible = false;
+  barreira.renderOrder = 4;
+  grupo.add(barreira);
 
   const cubo = new THREE.BoxGeometry(0.26, 0.26, 0.26), amarelo = new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false });
   const tontos = mundo.lobos.map(() => {
@@ -52,7 +60,7 @@ export function criaEfeitos({ grupo, mundo, cfg }) {
         a.t = Math.min(a.dura, a.t + dt);
         const p = a.t / a.dura, abriu = 1 - (1 - p) ** 3;
         a.malha.visible = p < 1;
-        a.malha.scale.setScalar(Math.max(0.01, cfg.skills.lista[nome].raio * abriu));
+        a.malha.scale.setScalar(Math.max(0.01, raioDa(mundo, nome) * abriu));
         a.aro.material.opacity = 0.95 * (1 - p * p);
         a.porCima.material.opacity = 0.3 * (1 - p * p);
         a.disco.material.opacity = 0.28 * (1 - p);
@@ -61,6 +69,10 @@ export function criaEfeitos({ grupo, mundo, cfg }) {
       casca.position.set(x, 1.0, z);
       // nos últimos instantes some, para avisar que vai acabar
       casca.material.opacity = (0.3 + 0.05 * Math.sin(relogio * 6)) * Math.min(1, heroi.bastiao / 0.5);
+      const { vale, resta } = heroi.efeitos.barreira;
+      barreira.visible = vale > 0 && !heroi.morto;
+      barreira.position.set(x, 1.0, z);
+      barreira.material.opacity = 0.34 * Math.min(1, resta / 0.4);
       mundo.lobos.forEach((l, i) => {
         const m = tontos[i];
         m.visible = !l.morto && l.atordoado > 0;

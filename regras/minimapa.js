@@ -23,7 +23,7 @@ export const ladoGirado = ({ metadeX, metadeZ }, giro) => 2 * Math.max(
 export const ladoCanto = (cfg, altura) => Math.round(Math.max(cfg.mapa.canto.menor, (cfg.mapa.canto.lado * altura) / 1080));
 export const escalaGrande = (cfg, altura) => (cfg.mapa.grande.escala * altura) / 1080;
 // Qual das duas vistas aparece: 'canto', 'grande' ou null.
-// grande: aberto pelo jogador; painel: Mochila, Evoluir ou Skills aberto; perto: câmera de perto; teste: Teste dos 50
+// grande: aberto pelo jogador; painel: Mochila, Árvore ou Skills aberto; perto: câmera de perto; teste: Teste dos 50
 export function vistaDoMapa({ grande, painel, perto, teste }) {
   if (painel || perto || teste) return null;
   return grande ? 'grande' : 'canto';

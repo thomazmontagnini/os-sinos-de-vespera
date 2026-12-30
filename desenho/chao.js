@@ -13,7 +13,7 @@ function facho() {
 
 export function criaChao({ cena, camera, tela, mundo, cfg }) {
   const grupo = new THREE.Group(), camada = document.getElementById('nomes'), pecas = new Map(), materiais = new Map();
-  const paineis = ['mochila', 'painel', 'minimapa'].map((id) => document.getElementById(id)), rodape = document.querySelector('.rodape');
+  const paineis = ['mochila', 'minimapa'].map((id) => document.getElementById(id)), rodape = document.querySelector('.rodape');
   const caixa = new THREE.BoxGeometry(0.36, 0.22, 0.36).translate(0, 0.11, 0), tubo = facho(), ponto = new THREE.Vector3();
   const g = (cfg.camera.giro * Math.PI) / 180, ux = Math.sin(g), uz = Math.cos(g);
   cena.add(grupo);

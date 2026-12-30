@@ -1,6 +1,7 @@
-// Skills do Tanker (spec 16): escolher por nível, a potência P, o efeito de cada uma e quando a caça as usa sozinha.
+// Skills do Guerreiro (spec 16): escolher por nível, a potência P, o efeito de cada uma e quando a caça as usa sozinha.
 // As recargas e o Bastião em curso ficam no herói (combate.js): morrer ou recomeçar zera. Sem desenho.
 import { alcanca, cura, fere, naVista } from './combate.js';
+import { arredonda, no, poeBarreira, potencia } from './efeitos.js';
 import { escolhasDoNivel } from './progresso.js';
 
 const EPS = 1e-9;
@@ -17,10 +18,13 @@ export function aprende(mundo, nome) {
   return true;
 }
 
-export const potencia = (mundo) => mundo.cfg.skills.base + mundo.heroi.dano;
+export { potencia };
 
 // Dano do Giro e do Abalo, cura do Bastião. A folga cobre a conta que cairia um fio abaixo do meio (110 × 1,35).
-export const valorDa = (mundo, nome) => Math.floor(potencia(mundo) * mundo.cfg.skills.lista[nome].parte + 0.5 + EPS);
+export const valorDa = (mundo, nome) => arredonda(potencia(mundo) * mundo.cfg.skills.lista[nome].parte);
+
+// Alcance do Giro e do Abalo. Com a Praça aberta, o do Giro é maior; a caça continua a usá-lo à mesma distância
+export const raioDa = (mundo, nome) => (nome === 'giro' && no(mundo, 'cES1B')?.raio) || mundo.cfg.skills.lista[nome].raio;
 
 export const pronta = (mundo, nome) => mundo.skills.includes(nome) && !mundo.heroi.morto && mundo.heroi.recarga[nome] <= EPS;
 
@@ -28,22 +32,35 @@ export const pronta = (mundo, nome) => mundo.skills.includes(nome) && !mundo.her
 // Devolve true se gastou a recarga.
 export function usa(mundo, nome) {
   if (!pronta(mundo, nome)) return false;
-  const h = mundo.heroi, s = mundo.cfg.skills.lista[nome], valor = valorDa(mundo, nome);
+  const h = mundo.heroi, s = mundo.cfg.skills.lista[nome], P = potencia(mundo), { dano } = h, { efeitos } = h;
+  let valor = valorDa(mundo, nome);
   if (nome === 'bastiao') {
     h.recarga[nome] = s.recarga;
     h.bastiao = s.dura;
+    efeitos.marcha = no(mundo, 'cES1E')?.dura ?? efeitos.marcha;
+    efeitos.ritmo = no(mundo, 'cES2E')?.dura ?? efeitos.ritmo;
     mundo.eventos.push({ tipo: 'skill', nome });
     cura(mundo, valor);
     return true;
   }
-  const acertados = mundo.lobos.filter((l) => !l.morto && alcanca(mundo, l, s.raio));
+  const acertados = mundo.lobos.filter((l) => !l.morto && alcanca(mundo, l, raioDa(mundo, nome)));
   if (nome === 'abalo' && !acertados.length) { mundo.eventos.push({ tipo: 'semAlvo' }); return false; }
   h.recarga[nome] = s.recarga;
   mundo.eventos.push({ tipo: 'skill', nome });
+  // a árvore: o que só o Giro ou só o Abalo faz a mais
+  const meu = (id, skill) => (nome === skill ? no(mundo, id) : null), duelo = meu('cES2B', 'giro'), corte = meu('cES2P', 'giro'), praca = meu('cES1B', 'giro');
+  if (duelo && acertados.length === 1) valor = arredonda(P * s.parte + dano * duelo.mais);
   for (const l of acertados) {
     if (s.atordoa) l.atordoado = s.atordoa;
+    if (praca) l.lento = praca.dura;
     fere(mundo, l, valor);
+    if (corte && !l.morto) l.corte = { valor: arredonda(dano * corte.parte), pulso: l.corte?.pulso ?? corte.pulso, resta: corte.dura };
   }
+  if (!acertados.length) return true;
+  const amparo = meu('cES1P', 'giro'), ombro = meu('cES1D', 'abalo'), tempera = meu('cES2D', 'abalo');
+  if (amparo) poeBarreira(mundo, arredonda(P * amparo.parte), amparo.dura);
+  if (ombro) efeitos.ombro = ombro.ate;
+  if (tempera) efeitos.tempera = { golpes: tempera.golpes, resta: tempera.ate };
   return true;
 }
 

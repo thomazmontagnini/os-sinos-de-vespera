@@ -35,7 +35,7 @@ export const CONFIG = {
   camera: { inclinacao: 49, giro: 45, campo: 30, alvo: 0.9, suave: 9 },
   zoom: { min: 9, max: 27, inicial: 20.5, rolagem: 0.0009 },
   // câmera de perto (spec 11): abaixo de zoom.min, parado e sem caça, ela desce até a frente do herói. Para desligar: rosto.distancia 9.
-  // altura: a do Tanker, em que as medidas foram tiradas (as outras alturas usam a mesma proporção); volta: segundos para subir;
+  // altura: a do Guerreiro, em que as medidas foram tiradas (as outras alturas usam a mesma proporção); volta: segundos para subir;
   // clique: com a câmera baixa, o clique vale até esta distância do herói; ceu: a cor no lugar do fundo preto
   perto: {
     altura: 1.88, volta: 0.45, clique: 12, ceu: 0x24382a,
@@ -67,7 +67,7 @@ export const CONFIG = {
   // poção e descanso na caça (spec 05). bebe e abaixo: fração da vida (bebe sozinho; sem poção, descansa);
   // cura: vida por pulso; cada: segundos entre pulsos
   descanso: { bebe: 0.3, abaixo: 0.5, cura: 6, cada: 1 },
-  // skills do Tanker (spec 16; raios e recargas da demo). niveis: em cada um, uma escolha; base: potência P = base + dano do herói;
+  // skills do Guerreiro (spec 16; raios e recargas da demo). niveis: em cada um, uma escolha; base: potência P = base + dano do herói + Inteligência;
   // espera: segundos entre duas usadas sozinhas. parte: fração de P (dano, ou cura no Bastião); atordoa e dura: segundos;
   // recebe: fração do dano que passa com o Bastião; sozinho: quando a caça usa (distância até o bicho, ou fração da vida)
   skills: {
@@ -78,12 +78,14 @@ export const CONFIG = {
       bastiao: { nome: 'Bastião', tecla: 'C', parte: 0.6, recarga: 16, dura: 4, recebe: 0.45, sozinho: 0.6 },
     },
   },
-  // XP, nível e moedas (spec 07). pontos: ganhos por nível; porPonto: força = dano, agilidade = velocidade de ataque,
-  // vitalidade = vida; vidaLobo e danoBicho: a mais, de qualquer bicho, por nível do herói acima do 1
+  // XP, nível e moedas (spec 07). Por nível acima do 1 (spec 19): porNivel, sozinho (o dano total arredonda para baixo), e um ponto de árvore;
+  // porPonto: o que dá cada ponto de atributo: força = dano e vida, destreza = velocidade de ataque, inteligencia = potência das skills;
+  // vidaLobo e danoBicho: a mais, de qualquer bicho, por nível do herói acima do 1
   progresso: {
-    maximo: 60, pontos: 5,
+    maximo: 60, pontos: 1,
+    porNivel: { dano: 2.5, vida: 10 },
     abate: { xp: 10, moedas: 2 },     // o material é o "saque" de cada tipo de bicho
-    porPonto: { forca: 1, agilidade: 0.012, vitalidade: 4 },
+    porPonto: { forca: { dano: 1, vida: 2 }, destreza: 0.012, inteligencia: 2 },
     vidaLobo: 0.012,
     danoBicho: 0.02,
     limite: { moedas: 1e10, material: 1e8 },
@@ -98,6 +100,27 @@ export const CONFIG = {
         45.1, 45.4, 45.6, 45.6, 45.87, 45.97, 46.27, 46.53, 46.7, 46.7, 46.87, 47.3, 47.4, 47.63, 47.63, 47.8, 47.8, 47.8, 47.8, 47.8,
         47.8, 47.8, 47.8, 47.83, 47.83, 47.83, 47.83, 47.87, 47.87, 47.87, 48.03, 48.13, 48.23, 48.23, 48.23, 48.23, 48.23, 48.23, 48.23,
       ],
+    },
+  },
+  // árvore do Guerreiro (spec 19). cada: pontos de atributo de cada bolinha pequena; nos: os números dos 13 efeitos (nomes em regras/arvore.js).
+  // vida: a mais; menos: fração tirada do próximo golpe recebido; mais: fração a mais do dano, ou da velocidade; parte: fração de P, ou do dano (corte);
+  // dura, ate e espera: segundos (espera: no máximo uma vez a cada)
+  arvore: {
+    cada: 5,
+    nos: {
+      cES1S: { vida: 12 },
+      cES1D: { menos: 0.12, ate: 4 },
+      cES1E: { mais: 0.1, dura: 3 },
+      cES1P: { parte: 0.16, dura: 2 },
+      cES1B: { raio: m(255), lento: 0.12, dura: 2 },
+      cES1A: { mais: 1 },               // segundos a mais em toda barreira
+      cES1T: { abaixo: 0.5, parte: 0.1, espera: 3 },
+      cES2S: { cada: 3, mais: 0.25, menos: 0.15, ate: 2 },
+      cES2D: { golpes: 2, mais: 0.14, ate: 4 },
+      cES2E: { mais: 0.15, dura: 3 },
+      cES2P: { parte: 0.14, pulso: 1, dura: 3 },
+      cES2B: { mais: 0.35 },
+      cES2A: { tira: 0.5, espera: 3 },
     },
   },
   // peças que caem (specs 12 a 14). bases: nome, espaço, nível e número de docs/equipamentos/v2/pecas.csv (as Botas são novas, nome provisório).

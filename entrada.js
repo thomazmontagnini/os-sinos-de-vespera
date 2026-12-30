@@ -8,6 +8,8 @@ export function criaEntrada(tela, acoes) {
   let espaco = false, apertou = false, bebeu = false, skills = [];
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // com a árvore aberta, andar, bater, skill, corrida e teste não chegam ao jogo; as setas e o Espaço são dela
+    if (acoes.naArvore() && (ANDAR[e.code] || SKILLS[e.code] || ['Space', 'KeyZ', 'KeyB'].includes(e.code))) return;
     if (ANDAR[e.code]) { apertadas.add(e.code); e.preventDefault(); return; }
     // o preventDefault impede rolar a página e "clicar" no botão focado
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) espaco = apertou = true; return; }
@@ -19,7 +21,7 @@ export function criaEntrada(tela, acoes) {
     else if (e.code === 'KeyZ') acoes.alternaCorrida();
     else if (e.code === 'KeyB') acoes.teste();
     else if (e.code === 'KeyT') acoes.caca();
-    else if (e.code === 'KeyP') acoes.painel();
+    else if (e.code === 'KeyP') acoes.arvore();
     else if (e.code === 'KeyI') acoes.mochila();
     else if (e.code === 'KeyK') acoes.skills();
     else if (e.code === 'Tab' || e.code === 'KeyM') acoes.mapa();
@@ -28,10 +30,11 @@ export function criaEntrada(tela, acoes) {
     else if (e.code === 'Escape') acoes.cancela();
   });
   addEventListener('keyup', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); espaco = false; }
+    if (e.code === 'Space') { if (!acoes.naArvore()) e.preventDefault(); espaco = false; }
     apertadas.delete(e.code);
   });
-  addEventListener('blur', () => { apertadas.clear(); mouse.segurando = false; espaco = apertou = bebeu = false; skills = []; });
+  const solta = () => { apertadas.clear(); mouse.segurando = false; espaco = apertou = bebeu = false; skills = []; };
+  addEventListener('blur', solta);
   tela.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     Object.assign(mouse, { x: e.clientX, y: e.clientY, segurando: true });
@@ -45,12 +48,14 @@ export function criaEntrada(tela, acoes) {
   tela.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => {
     if (e.ctrlKey) return;
-    if (e.target.closest?.('#mochila')) return;      // ali o scroll rola a lista
+    if (e.target.closest?.('#mochila, #arvore')) return;      // ali o scroll rola a lista, ou aproxima a árvore
     e.preventDefault();
     acoes.rola(e.deltaY * (e.deltaMode === 1 ? 33 : 1));
   }, { passive: false });
   return {
     mouse,
+    // larga tudo o que estava apertado (a árvore abriu por cima)
+    solta,
     // Espaço segurado, ou um toque que ainda não foi visto pela regra
     golpe() {
       const sim = espaco || apertou;

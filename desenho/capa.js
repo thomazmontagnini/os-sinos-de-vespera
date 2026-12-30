@@ -1,5 +1,5 @@
 // Capa em tecido: grade de partículas presa nos ombros, que move os ossos Capa_linha_coluna do GLB.
-// Trazida da prévia da praça do sino (mesmos ajustes); o Tanker não tem ossos de saia.
+// Trazida da prévia da praça do sino (mesmos ajustes); o Guerreiro não tem ossos de saia.
 import * as THREE from 'three';
 
 const H = 1 / 120, VOLTAS = 7;
