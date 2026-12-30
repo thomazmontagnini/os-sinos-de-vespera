@@ -21,15 +21,24 @@ export function criaChao({ cena, camera, tela, mundo, cfg }) {
   // a cor da raridade está num lugar só: o estilo da página
   function materiaisDe(raridade, el) {
     if (!materiais.has(raridade)) {
-      const color = new THREE.Color(getComputedStyle(el).color), luz = { color, transparent: true, depthWrite: false, toneMapped: false };
+      const color = new THREE.Color(getComputedStyle(el).color), luz = { color, transparent: true, depthWrite: false, toneMapped: false, fog: false };
       materiais.set(raridade, {
-        bloco: new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.7 }),
+        // quase toda a cor é dela mesma: igual no sol e na noite da cripta
+        bloco: new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(0.16), emissive: color, emissiveIntensity: 0.6, roughness: 0.7, toneMapped: false, fog: false }),
         // só a parte que ficou atrás de árvore, muro ou bicho
         porCima: new THREE.MeshBasicMaterial({ ...luz, opacity: 0.7, depthFunc: THREE.GreaterDepth }),
         facho: new THREE.MeshBasicMaterial({ ...luz, opacity: 0.8, vertexColors: true, depthTest: false }),
       });
     }
     return materiais.get(raridade);
+  }
+
+  // prepara tudo ao abrir: sem isto o jogo trava um instante quando cai a primeira peça
+  for (const raridade of Object.keys(cfg.itens.raridades)) {
+    const el = Object.assign(document.createElement('div'), { className: raridade });
+    camada.append(el);
+    for (const [nome, m] of Object.entries(materiaisDe(raridade, el))) grupo.add(Object.assign(new THREE.Mesh(nome === 'facho' ? tubo : caixa, m), { visible: false }));
+    el.remove();
   }
 
   function cria(p) {

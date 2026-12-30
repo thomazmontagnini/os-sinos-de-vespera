@@ -24,7 +24,7 @@ function aro(raio) {
 
 export function criaCirculo() {
   const grupo = new THREE.Group();
-  const material = (opcoes) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, ...opcoes });
+  const material = (opcoes) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, ...opcoes });
   // duas camadas: a do chão, inteira; e uma fraca que atravessa mato, pedra e árvore, para o aro nunca sumir
   const chao = new THREE.Mesh(new THREE.BufferGeometry(), material({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   const porCima = new THREE.Mesh(chao.geometry, material({ opacity: 0.62, depthTest: false }));

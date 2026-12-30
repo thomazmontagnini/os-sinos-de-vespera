@@ -10,7 +10,8 @@ export function criaCena(tela, ceu) {
   const cena = new THREE.Scene();
   const escuro = new THREE.Color(0x0b0d10), ceuPerto = new THREE.Color(ceu);
   cena.background = escuro.clone();
-  cena.add(new THREE.HemisphereLight(0xbfd0e0, 0x4a4034, 2.0));
+  const ambiente = new THREE.HemisphereLight(0xbfd0e0, 0x4a4034, 2.0);
+  cena.add(ambiente);
 
   const sol = new THREE.DirectionalLight(0xfff1dc, 2.6);
   sol.castShadow = true;
@@ -23,13 +24,15 @@ export function criaCena(tela, ceu) {
 
   const marca = new THREE.Mesh(
     new THREE.RingGeometry(0.22, 0.32, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }),
   );
   cena.add(marca);
 
   return {
     renderer,
     cena,
+    // o que o clima muda (desenho/clima.js)
+    luz: { ambiente, sol, posSol, escuro, ceuPerto },
     // de perto (0 a 1), um vão entre as árvores mostra verde escuro, não preto
     pintaCeu(perto) { cena.background.lerpColors(escuro, ceuPerto, perto); },
     // a luz (e a área com sombra) acompanha o que a câmera olha

@@ -192,6 +192,12 @@ export const BOSQUE = {
   ],
   verga: { x: 22, z: -44, larg: 14, prof: 2.2, y: 5, alt: 1.1 },
   enfeites: [{ tipo: 'fogueira', x: -71, z: 59 }, ...[[75, 53], [84, 51], [76, 46.5], [90, 50.5], [83, 57.5]].map(([x, z]) => ({ tipo: 'toco', x, z }))],
+  // lampiões do Correio, sem colisão (spec 20): [x, z, para que lado é o braço, jeito]. Depois do pinhal o Correio não passa mais.
+  lampioes: [
+    [-106, 14.8, 1, 'aceso'],                            // junto da placa
+    [-94, 23, -1, 'aceso'], [-79, 14.3, 1, 'aceso'], [-62, 17.8, -1, 'aceso'], [-45, 11.3, 1, 'aceso'], [-30, 18.6, -1, 'aceso'], [-18, 16.6, 1, 'aceso'],
+    [7, 27.9, -1, 'apagado'], [36, 29.4, 1, 'caido'], [66, 14.3, 1, 'apagado'], [81.2, 7.8, 1, 'caido'], [102.4, -22.4, 1, 'apagado'],
+  ],
   // a trilha pintada, para se orientar; ninguém é obrigado a seguir: [largura, pontos]
   caminhos: [
     [2.6, [[-115, 20], [-100, 22], [-86, 18], [-70, 16], [-52, 14], [-36, 14], [-16, 20], [0, 23], [10, 36], [28, 34], [46, 30], [60, 20], [72, 14], [86, -2], [96, -18], [104, -30], [105, -43]]],

@@ -6,7 +6,7 @@ const ANEIS = { giro: { cor: 0x6ceeff, dura: 0.46 }, abalo: { cor: 0xffc84a, dur
 const VOLTA = 0.32;                      // segundos da volta do corpo no Giro
 
 export function criaEfeitos({ grupo, mundo }) {
-  const { heroi } = mundo, plano = (extra) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, ...extra });
+  const { heroi } = mundo, plano = (extra) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, ...extra });
 
   const aneis = Object.fromEntries(Object.entries(ANEIS).map(([nome, { cor, dura }]) => {
     // um aro no chão, o mesmo aro fraco por cima do que o cobre (como o círculo da caça) e um disco por dentro; crescem até o alcance
@@ -34,7 +34,7 @@ export function criaEfeitos({ grupo, mundo }) {
   barreira.renderOrder = 4;
   grupo.add(barreira);
 
-  const cubo = new THREE.BoxGeometry(0.26, 0.26, 0.26), amarelo = new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false });
+  const cubo = new THREE.BoxGeometry(0.26, 0.26, 0.26), amarelo = new THREE.MeshBasicMaterial({ color: 0xffe14a, toneMapped: false, fog: false });
   const tontos = mundo.lobos.map(() => {
     const m = new THREE.Mesh(cubo, amarelo);
     m.visible = false;

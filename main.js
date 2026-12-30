@@ -22,6 +22,7 @@ import { criaArvore } from './desenho/arvore.js';
 import { criaAvisoMorte } from './desenho/aviso-morte.js';
 import { criaChao } from './desenho/chao.js';
 import { criaCirculo } from './desenho/circulo.js';
+import { criaClima } from './desenho/clima.js';
 import { criaMinimapa } from './desenho/minimapa.js';
 import { criaPainel } from './desenho/painel.js';
 import { criaMochila } from './desenho/mochila.js';
@@ -42,9 +43,10 @@ async function abre() {
   const mundo = criaMundo({ mapa: BOSQUE, grade, cfg: CONFIG, sorteio: Math.random, salvo: lido });
   const { heroi, lobos } = mundo;
   const caca = criaCaca(lido?.raio);
-  const { renderer, cena, seguirLuz, pintaCeu, marcar, apagaMarca } = criaCena($('jogo'), CONFIG.perto.ceu);
+  const { renderer, cena, luz, seguirLuz, pintaCeu, marcar, apagaMarca } = criaCena($('jogo'), CONFIG.perto.ceu);
   const mapa = criaMapa(BOSQUE, grade, CONFIG);
   cena.add(mapa.grupo);
+  const clima = criaClima({ cena, renderer, luz, mapa: BOSQUE, chao: mapa.chao, lampioes: mapa.lampioes, cfg: CONFIG });
   const [modelo, armas] = await Promise.all([carregaModelo(CONFIG.modelo), carregaArmas(CONFIG.armas)]);
   console.log(`Trilhas de animação: ${modelo.trilhas.antes} -> ${modelo.trilhas.depois}`);
   const boneco = criaPersonagem(modelo, CONFIG.passada, { capa: CONFIG.capa, armas, golpe: CONFIG.golpe, duracao: CONFIG.combate.heroi.intervalo });
@@ -59,7 +61,7 @@ async function abre() {
   let guardado = null, repete = 0, naPeca = false, rumo = heroi.rumo;
   const anterior = { x: heroi.x, z: heroi.z };
   const anteriores = lobos.map((l) => ({ x: l.x, z: l.z }));
-  const combate = criaCombateVisual({ cena, camera: vista.camera, renderer, mundo, cfg: CONFIG, boneco });
+  const combate = criaCombateVisual({ cena, camera: vista.camera, renderer, mundo, cfg: CONFIG, boneco, realce: clima.realce });
 
   const chao = criaChao({ cena, camera: vista.camera, tela: renderer.domElement, mundo, cfg: CONFIG });
 
@@ -348,6 +350,7 @@ async function abre() {
     andaVista(zoom, CONFIG, dt);
     const enquadre = quadroAgora();
     vista.segue(x, z, enquadre, dt);
+    clima.passo(dt, x, z, vista.foco, teste.rodando);      // no Teste dos 50, a luz de antes: a medida continua comparável
     pintaCeu(enquadre.perto);
     document.body.classList.toggle('perto', limpo);
     seguirLuz(vista.foco.x, vista.foco.z);
@@ -435,6 +438,7 @@ async function abre() {
     nosDaCapa: () => boneco.capa?.nos(),
     mundo,
     mapa,
+    clima,
     lugar: () => mundo.lugar,
     caca,
     circulo,
@@ -444,6 +448,8 @@ async function abre() {
   };
 
   vista.segue(heroi.x, heroi.z, quadroAgora(), null);
+  clima.passo(0, heroi.x, heroi.z, vista.foco, false);
+  renderer.compile(cena, vista.camera);     // tudo pronto antes de começar: nada trava ao aparecer pela primeira vez
   renderer.render(cena, vista.camera);
   window.jogo.pronto = performance.now();
   console.log(`Aberto em ${(window.jogo.pronto / 1000).toFixed(2)} s`);

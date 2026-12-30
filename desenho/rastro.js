@@ -10,7 +10,7 @@ export function criaRastro(cfg) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('color', new THREE.BufferAttribute(cor, 4).setUsage(THREE.DynamicDrawUsage));
   g.setIndex(indice);
-  const malha = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb4bec8, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const malha = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb4bec8, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   malha.frustumCulled = false;
   malha.visible = false;
   let passou = [];

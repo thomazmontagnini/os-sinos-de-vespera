@@ -63,16 +63,26 @@ function morcego(bloco) {
 
 const CORPOS = { lobo, broto, morcego };
 
-export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }) {
+export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco, realce }) {
   const v = cfg.visual, grupo = new THREE.Group(), camada = document.getElementById('numeros');
   cena.add(grupo);
 
   const corpos = Object.fromEntries(Object.entries(CORPOS).map(([tipo, monta]) => [tipo, corpoDeBlocos(monta)]));
   const vooDe = (l) => v.voo[l.tipo] ?? 0;
-  const pelo = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  const clarao = pelo.clone();
+  // realce ({ value }, do clima): no escuro o bicho mostra um pouco da própria cor. Vale também para as cópias
+  const comRealce = (m) => {
+    m.onBeforeCompile = (s) => {
+      s.uniforms.realce = realce;
+      s.fragmentShader = `uniform float realce;\n${s.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * realce;');
+    };
+    return m;
+  };
+  const pelo = comRealce(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  const clarao = comRealce(pelo.clone());
   clarao.emissive.setHex(0x9a5a3a);                              // clareia sem apagar a forma
-  const barraMat = (color) => new THREE.SpriteMaterial({ color, depthTest: false, toneMapped: false });
+  // o bronze do morcego acende junto com o escuro
+  const bronze = Object.assign(comRealce(pelo.clone()), { emissive: new THREE.Color(0xb05a12) }), couro = (l) => (l.tipo === 'morcego' ? bronze : pelo);
+  const barraMat = (color) => new THREE.SpriteMaterial({ color, depthTest: false, toneMapped: false, fog: false });
   const fundo = barraMat(0x140c0a), vermelho = barraMat(0xc8452f), verde = barraMat(0x5fbf5a), queimado = barraMat(0xd99a1c);
   const fundoAlerta = barraMat(0xff2a1a), cheiaAlerta = barraMat(0xfff0c0);      // pouca vida: a barra do herói pisca
 
@@ -113,7 +123,7 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     const frente = dx * ux + dz * uz, tapa = perto > 0 && frente > -0.3 && Math.abs(dx * uz - dz * ux) < 1.9;
     d.some += ((tapa ? 1 - perto : 1) - d.some) * (1 - Math.exp(-dt * cfg.transparencia.suave));
     if (!perto || d.some > 0.99) { d.some = 1; return; }
-    d.vulto ??= Object.assign(pelo.clone(), { transparent: true, depthWrite: false });
+    d.vulto ??= Object.assign(comRealce(pelo.clone()), { transparent: true, depthWrite: false });
     d.vulto.opacity = d.some;
     d.malha.material = d.vulto;
     if (d.some < 0.02) d.malha.visible = false;
@@ -186,6 +196,7 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
     },
     // dt do quadro; anterior: posições antes do último passo, para suavizar; limpo: sem barras; perto: de 0 a 1, quanto some do bicho que cobre o herói
     desenha(dt, sobra, anteriores, x, z, alerta, limpo, perto) {
+      bronze.emissiveIntensity = realce.value;
       mundo.lobos.forEach((l, i) => {
         const d = lobos[i], a = anteriores[i];
         // longe da tela: nem desenha
@@ -203,7 +214,7 @@ export function criaCombateVisual({ cena, camera, renderer, mundo, cfg, boneco }
         const tombo = Math.min(1, d.morto / v.tombo);
         const some = Math.max(0, (d.morto - v.some * 0.6) / (v.some * 0.4));
         d.malha.visible = some < 1;
-        d.malha.material = d.pisca > 0 ? clarao : pelo;
+        d.malha.material = d.pisca > 0 ? clarao : couro(l);
         d.malha.position.set(px, vooDe(l) * (1 - tombo) + tombo * 0.22 - some * 0.5, pz);
         d.malha.rotation.set(0, d.rumo, tombo * (Math.PI / 2));
         tiraDaFrente(d, px - x, pz - z, perto, dt);

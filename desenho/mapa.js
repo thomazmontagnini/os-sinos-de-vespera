@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { emSegura } from '../regras/lugares.js';
+import { climaEm } from '../regras/clima.js';
 
 const acaso = (a, b, k = 0) => {
   const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453;
@@ -30,6 +31,11 @@ const FORMAS = {
   cogumelo: () => junta([new THREE.CylinderGeometry(0.05, 0.07, 0.2, 6).translate(0, 0.1, 0), new THREE.ConeGeometry(0.17, 0.16, 7).translate(0, 0.26, 0)]),
   // de pé, ponta para cima, comprida em x
   telhado: () => { const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2); g.computeBoundingBox(); const { min, max } = g.boundingBox; return g.translate(0, -min.y, 0).scale(1, 1 / (max.y - min.y), 1 / (max.z - min.z)); },
+  // flor de quatro pétalas e moita de capim (spec 20)
+  flor: () => junta([0, 1, 2, 3].map((k) => new THREE.ConeGeometry(0.075, 0.14, 4).rotateX(-1.3).translate(0, 0, 0.07).rotateY(k * Math.PI / 2))),
+  capim: () => junta([0, 1, 2, 3, 4].map((k) => new THREE.ConeGeometry(0.022, 0.34, 3).rotateX(0.15 + (k % 3) * 0.16).translate(0, 0.15, 0.04 + (k % 2) * 0.03).rotateY(k * 1.26))),
+  // árvore morta: galhos em volta do topo do tronco
+  galhos: () => junta([0, 1, 2, 3, 4, 5, 6].map((k) => { const comp = 0.8 + acaso(k, 1) * 0.6; return new THREE.CylinderGeometry(0.015, 0.075, comp, 5).translate(0, comp / 2, 0).rotateX(0.35 + acaso(k, 2) * 0.75).rotateY(k * 0.9).translate(0, -0.55 + k * 0.09, 0); })),
   sino: () => new THREE.CylinderGeometry(0.12, 0.34, 0.55, 8),
 };
 
@@ -93,7 +99,7 @@ function ateLinha(x, z, pontos) {
 function pintaChao(mapa) {
   const k = 3, larg = mapa.metadeX * 2 * k, prof = mapa.metadeZ * 2 * k, cores = new Uint8Array(larg * prof * 4);
   const manchas = { samambaia: [112, 150, 66], pinheiral: [46, 66, 52], mata: [66, 92, 48] };
-  const tons = { trilha: [112, 122, 66], clareira: [92, 128, 58], pinhal: [74, 88, 52], arco: [94, 102, 92] }, terra = [150, 118, 78];
+  const tons = { trilha: [116, 142, 70], clareira: [92, 128, 58], pinhal: [74, 88, 52], arco: [94, 102, 92] }, terra = [150, 118, 78], terraFria = [150, 134, 104];
   const { oeste: O, leste: L, norte: N } = mapa.divisas;
   for (let j = 0; j < prof; j++) for (let i = 0; i < larg; i++) {
     const x = (i + 0.5) / k - mapa.metadeX, z = (j + 0.5) / k - mapa.metadeZ;
@@ -109,8 +115,10 @@ function pintaChao(mapa) {
     }
     let chao = 0;
     for (const [l, pontos] of mapa.caminhos) chao = Math.max(chao, 1 - suave(l / 2 - 0.35, l / 2 + 0.35, ateLinha(x, z, pontos) + mole * 0.12));
+    // no arco e na noite da cripta a terra perde a cor
+    const { x: ex, z: ez } = mapa.escada, frio = Math.max(norte, 1 - suave(20, 45, Math.hypot(x - ex, z - ez)));
     const luz = 0.9 + acaso(Math.floor(x), Math.floor(z)) * 0.12 + acaso(i, j) * 0.07 + (emSegura(mapa, x, z) ? 0.1 : 0);
-    cores.set([0, 1, 2].map((c) => Math.min(255, (cor[c] + (terra[c] - cor[c]) * chao) * luz)).concat(255), ((prof - 1 - j) * larg + i) * 4);     // a textura começa pelo sul
+    cores.set([0, 1, 2].map((c) => Math.min(255, (cor[c] + (terra[c] + (terraFria[c] - terra[c]) * frio - cor[c]) * chao) * luz)).concat(255), ((prof - 1 - j) * larg + i) * 4);     // a textura começa pelo sul
   }
   const textura = new THREE.DataTexture(cores, larg, prof);
   textura.colorSpace = THREE.SRGBColorSpace;
@@ -160,6 +168,7 @@ export function criaMapa(mapa, grade, cfg) {
   const p = Object.fromEntries(Object.entries(FORMAS).map(([nome, faz]) => [nome, forma(faz())]));
   const agua = forma(bloco(), { roughness: 0.25, metalness: 0.1 });
   p.brilho = forma(bloco(), { emissive: 0x1d8f86, emissiveIntensity: 0.9 });
+  p.sino = forma(FORMAS.sino(), { emissive: 0x8a4c10, emissiveIntensity: 0.45 });
   const VERDES = [0x2f5a35, 0x37663a, 0x2a5038, 0x44703a], OUTONO = [0xc8702a, 0xb85a24, 0x4f7f3a, 0x5d8a3e], PEDRAS = [0x85888a, 0x777b7c, 0x8f918c];
   // o que pode esconder o herói, separado em quadros de 10 m: só os quadros em volta dele são conferidos
   const tampas = [], quadros = new Map(), quadro = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
@@ -178,9 +187,15 @@ export function criaMapa(mapa, grade, cfg) {
     const t = tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, base + 0.6, tronco, 0x5a4330), p.pinheiro.poe(x, base, z, r, alt - base, r, escolhe([0x24503a, 0x2b5a3c, 0x1f4736], a * 7 % 1), a * 6));
     t.beira = r + 0.2;
   }
+  // quanto o lugar é do arco ou da cripta, de 0 a 1: ali a árvore perde a cor, e parte delas morreu
+  const CINZAS = [0x8d9878, 0x9a9a7c, 0x7a8c74, 0x858e7c], tinta = new THREE.Color(), alvoTinta = new THREE.Color();
+  const sombrio = (x, z) => { const c = climaEm(mapa, cfg.clima, x, z); return c ? c[3] + c[4] : 0; };
+  const tinge = (de, para, quanto) => (quanto ? tinta.set(de).lerp(alvoTinta.set(para), quanto).getHex() : de);
   function frondosa(x, z, alt, tronco, a) {
-    const r = 1.3 + a * 0.3, y = alt - r * 0.8;
-    tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, y, tronco, 0x6a4a30), p.copa.poe(x, y, z, r, r * 0.8, r, escolhe(OUTONO, a * 5 % 1), a * 6));
+    const r = 1.3 + a * 0.3, y = alt - r * 0.8, frio = sombrio(x, z);
+    const casca = tinge(0x6a4a30, 0x6a6058, frio);
+    if (acaso(x, z, 7) < frio * 0.42) { tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, y + 0.3, tronco, casca), p.galhos.poe(x, y + 0.3, z, r, r, r, casca, a * 6)); return; }
+    tampa(x, z, r, alt, p.tronco.poe(x, 0, z, tronco, y, tronco, casca), p.copa.poe(x, y, z, r, r * 0.8, r, tinge(escolhe(OUTONO, a * 5 % 1), escolhe(CINZAS, a * 5 % 1), frio), a * 6));
   }
 
   const desenha = {
@@ -272,6 +287,31 @@ export function criaMapa(mapa, grade, cfg) {
     for (let v = z0; v <= z1; v += 1.1) { marco(x0, v); marco(x1, v); }
     for (let v = x0; v <= x1; v += 1.1) { marco(v, z0); marco(v, z1); }
   }
+  // capim e flores baixas na trilha e na clareira, em canteiros de uma cor só
+  const FLORES = [0xfff6e0, 0xffd23f, 0xf08bb0, 0xb79cf0, 0xff7a4a];
+  for (let k = 0; k < 7000; k++) {
+    const x = -mapa.metadeX + acaso(k, 11) * (leste - 6 + mapa.metadeX), z = norte + 6 + acaso(k, 12) * (mapa.metadeZ - norte - 6), cx = Math.floor(x / 5), cz = Math.floor(z / 5), canteiro = acaso(cx, cz, 5);
+    const flor = canteiro > 0.5 && Math.hypot(x / 5 - cx - 0.5, z / 5 - cz - 0.5) < 0.2 + canteiro * 0.3;
+    if ((!flor && (x > oeste + 8 || acaso(k, 13) > 0.6)) || !livre(x, z) || naTerra(x, z)) continue;
+    const a = acaso(k, 14), t = 0.9 + a * 0.6, capim = p.capim.poe(x, 0, z, t, t, t, escolhe([0x86b04a, 0x74a344, 0x98ba52], a), k);
+    if (flor) baixa(x, z, 0.2, 0.4, capim, p.flor.poe(x, 0.3 * t, z, 1.1 + a * 0.5, 1.2, 1.1 + a * 0.5, escolhe(FLORES, canteiro * 9 % 1), k));
+    else baixa(x, z, 0.2, 0.4, capim);
+  }
+  // lampiões do Correio: aqui só poste e braço; a parte que pende e a luz estão em lampioes.js. Os apagados ficam inteiros aqui
+  const lampioes = [], giro45 = (cfg.camera.giro * Math.PI) / 180, FERRO = 0x3a322a, LENHO = 0x5a4330;
+  for (const [x, z, lado, jeito] of mapa.lampioes ?? []) {
+    const bx = x + Math.cos(giro45) * 0.55 * lado, bz = z - Math.sin(giro45) * 0.55 * lado, apagado = (y) => [p.cubo.poe(bx, y, bz, 0.3, 0.42, 0.3, 0x2b3036, giro45), p.cubo.poe(bx, y + 0.42, bz, 0.36, 0.07, 0.36, FERRO, giro45)];
+    if (jeito === 'caido') { baixa(x, z, 1.4, 0.4, p.cubo.poe(x - lado * 0.9, 0.02, z + 0.5, 2.7, 0.15, 0.15, LENHO, giro45 + 0.5), p.cubo.poe(x - lado * 0.9 - 1.1, 0, z + 1.8, 0.5, 0.12, 0.5, FERRO, 0.4), ...apagado(0)); continue; }
+    baixa(x, z, 0.7, 2.9, p.cubo.poe(x, 0, z, 0.15, 2.8, 0.15, LENHO, giro45), p.cubo.poe(x, 0, z, 0.32, 0.22, 0.32, 0x7d817c, giro45),
+      p.cubo.poe(x + (bx - x) * 0.55, 2.6, z + (bz - z) * 0.55, 0.85, 0.09, 0.09, LENHO, giro45), ...(jeito === 'apagado' ? apagado(2) : []));
+    if (jeito === 'aceso') lampioes.push({ x: bx, y: 2.6, z: bz });
+  }
+  // um em cada pilar da cripta, e a luz verde que sai da porta
+  for (const b of mapa.blocos) if (b.tipo === 'pilar') {
+    const z = b.z + b.prof / 2 + 0.4;
+    p.cubo.poe(b.x, 3, z - 0.2, 0.09, 0.09, 0.6, FERRO);
+    lampioes.push({ x: b.x, y: 3, z });
+  } else if (b.tipo === 'porta') lampioes.push({ x: b.x, y: 1.7, z: b.z + 2.4, porta: true });
   for (const peca of pecas) peca.monta(blocos);
 
   const g = (cfg.camera.giro * Math.PI) / 180, ux = Math.sin(g), uz = Math.cos(g), rad = Math.PI / 180;
@@ -280,6 +320,8 @@ export function criaMapa(mapa, grade, cfg) {
   return {
     grupo,
     blocos,
+    chao: chao.material,
+    lampioes,
     // apaga aos poucos o que está entre a câmera e o herói; volta quando ele sai
     // quadro: o de regras/zoom.js. De perto o que tapa some de vez, e só conta o que está até a câmera
     // outros: pontos { x, z } que também não podem ficar tapados

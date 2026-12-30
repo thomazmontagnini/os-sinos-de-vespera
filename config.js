@@ -180,6 +180,42 @@ export const CONFIG = {
     grande: { escala: 4, raio: 60, chao: 0.15, tracos: 0.55 },
     bichos: 40,
   },
+  // clima do bosque (spec 20): só desenho. ligado: false volta à luz de antes. passagem: metros da troca em volta de cada divisa; noite: da porta
+  // da cripta até a primeira distância é noite, até a segunda ela vai sumindo; troca: fração do que falta, por segundo.
+  // lugares: sol, ceu, chao (a luz que vem de baixo) e fundo (de perto, atrás de tudo) são cores; de: de onde vem o sol; maciez: borda da sombra;
+  // lampiao: a luz de cada um; heroi: a luz que ele leva; realce: quanto o bicho clareia sozinho; exposicao: a imagem toda; nevoa: cor dela; longe e baixa: quanto cobre ao longe
+  // e rente ao chão; bruma: panos que correm; borda: escuro nas bordas da tela; clarao: do lado do sol; manchas e raios: do sol;
+  // o resto é o que voa: de 0 (nada) a 1 (tudo o que desenho/ar.js tem)
+  clima: {
+    ligado: true, passagem: 20, noite: [15, 45], troca: 0.5,
+    lugares: {
+      trilha: {
+        sol: 0xffd9a2, forca: 5.6, de: [-4, 11, 13], maciez: 3, ceu: 0xc8d8f0, chao: 0xa89a70, ambiente: 2.2, fundo: 0x9fae72, lampiao: 9, heroi: 0, realce: 0.05, exposicao: 1,
+        nevoa: 0xe9d9a8, longe: 0.22, baixa: 0, bruma: 0, borda: 0.1, clarao: 0x5a3c12, manchas: 0.25, raios: 0.1,
+        borboleta: 1, folha: 0.12, poeira: 0.3, agulha: 0, vagalume: 0, cinza: 0,
+      },
+      clareira: {
+        sol: 0xfff0cc, forca: 4.6, de: [-7, 19, 12], maciez: 2, ceu: 0xc6dcf2, chao: 0x7d8a5c, ambiente: 2.0, fundo: 0x7fa05c, lampiao: 5, heroi: 0, realce: 0.05, exposicao: 1,
+        nevoa: 0xe2edc0, longe: 0.12, baixa: 0, bruma: 0, borda: 0.08, clarao: 0x2a2410, manchas: 0.9, raios: 0.12,
+        borboleta: 0.6, folha: 0.7, poeira: 1, agulha: 0, vagalume: 0, cinza: 0,
+      },
+      pinhal: {
+        sol: 0xd4e6b8, forca: 1.5, de: [-9, 15, 9], maciez: 3, ceu: 0x86b8b4, chao: 0x31504a, ambiente: 2.2, fundo: 0x1d3a36, lampiao: 10, heroi: 4, realce: 0.15, exposicao: 1,
+        nevoa: 0x5f8f88, longe: 0.45, baixa: 0.16, bruma: 0.3, borda: 0.3, clarao: 0x04120e, manchas: 0.75, raios: 0.2,
+        borboleta: 0, folha: 0, poeira: 0.15, agulha: 1, vagalume: 0.8, cinza: 0,
+      },
+      arco: {
+        sol: 0xb4c4da, forca: 1.1, de: [-8, 16, 10], maciez: 4, ceu: 0x8c9db6, chao: 0x474b57, ambiente: 1.6, fundo: 0x2b3442, lampiao: 14, heroi: 7, realce: 0.25, exposicao: 1,
+        nevoa: 0x66748a, longe: 0.65, baixa: 0.22, bruma: 0.5, borda: 0.42, clarao: 0x000000, manchas: 0, raios: 0,
+        borboleta: 0, folha: 0, poeira: 0, agulha: 0, vagalume: 0, cinza: 0.8,
+      },
+      cripta: {
+        sol: 0x7f98cc, forca: 0.4, de: [-7, 16, 11], maciez: 4, ceu: 0x4a5c80, chao: 0x1b2230, ambiente: 0.75, fundo: 0x080d16, lampiao: 13, heroi: 14, realce: 0.4, exposicao: 1,
+        nevoa: 0x1f2c44, longe: 0.8, baixa: 0.2, bruma: 0.45, borda: 0.6, clarao: 0x000000, manchas: 0, raios: 0,
+        borboleta: 0, folha: 0, poeira: 0, agulha: 0, vagalume: 0, cinza: 0.4,
+      },
+    },
+  },
   // capa do herói (ajustes da praça do sino). vento: quanto o ar levanta; peso: gravidade; onda: ondulação;
   // forma: quanto guarda o corte; folga: distância do corpo / altura; suave: rapidez com que sente a mudança de velocidade
   capa: { vento: 1, peso: 1, onda: 1, forma: 1, folga: 0.0147, suave: 8 },
